@@ -49,7 +49,7 @@
   },
   "homepage": "https://github.com/ereezyy/IronHaven_AIMMO#readme",
   "dependencies": {
-    "@dimforge/rapier3d-compat": "^0.14.0",
+    "@dimforge/rapier3d-compat": "^0.20.0",
     "@huggingface/inference": "^4.13.30",
     "@react-three/drei": "^9.102.3",
     "@react-three/fiber": "^8.15.19",
