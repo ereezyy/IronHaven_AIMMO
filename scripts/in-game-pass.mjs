@@ -71,11 +71,16 @@ try {
   }, build);
 
   await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
-  await page.screenshot({ path: path.join(outDir, '01-landing.png'), fullPage: true });
+  await page.screenshot({
+    path: path.join(outDir, '01-landing.png'),
+    fullPage: true,
+  });
   log('landing load', 'PASS', await page.title());
 
   // Landing CTA
-  const enterLanding = page.getByRole('button', { name: /Enter IronHaven/i }).first();
+  const enterLanding = page
+    .getByRole('button', { name: /Enter IronHaven/i })
+    .first();
   if (await enterLanding.isVisible({ timeout: 8000 }).catch(() => false)) {
     await enterLanding.click();
     log('landing CTA', 'PASS', 'clicked Enter IronHaven');
@@ -85,7 +90,11 @@ try {
       await fallback.click();
       log('landing CTA', 'PASS', 'clicked Enter IronHaven (text)');
     } else {
-      log('landing CTA', 'WARN', 'Enter IronHaven not found — may already be past landing');
+      log(
+        'landing CTA',
+        'WARN',
+        'Enter IronHaven not found — may already be past landing'
+      );
     }
   }
 
@@ -103,14 +112,21 @@ try {
     .waitFor({ timeout: 20000 })
     .catch(() => {});
 
-  await page.screenshot({ path: path.join(outDir, '02-menu.png'), fullPage: true });
+  await page.screenshot({
+    path: path.join(outDir, '02-menu.png'),
+    fullPage: true,
+  });
   const menuText = await page.locator('body').innerText();
   if (/Enter District 01/i.test(menuText)) {
     log('menu CTA', 'PASS', 'Enter District 01 visible');
   } else if (/Continue as SmokeBot/i.test(menuText)) {
     log('menu CTA', 'PASS', 'Continue as SmokeBot visible');
   } else {
-    log('menu CTA', 'WARN', `menu snippet: ${menuText.slice(0, 120).replace(/\s+/g, ' ')}`);
+    log(
+      'menu CTA',
+      'WARN',
+      `menu snippet: ${menuText.slice(0, 120).replace(/\s+/g, ' ')}`
+    );
   }
   if (/eu-west-3|38ms|now online/i.test(menuText)) {
     log('menu honesty', 'FAIL', 'fake region/ping still present');
@@ -136,7 +152,10 @@ try {
   for (let i = 0; i < 90; i++) {
     const t = await page.locator('body').innerText();
     const lower = t.toLowerCase();
-    if (lower.includes('loading district') || lower.includes('loading meshes')) {
+    if (
+      lower.includes('loading district') ||
+      lower.includes('loading meshes')
+    ) {
       if (i % 10 === 0) console.log(`… still loading (${i}s)`);
       await page.waitForTimeout(1000);
       continue;
@@ -218,7 +237,9 @@ try {
       .click({ timeout: 2000 })
       .catch(() => {});
     await page.waitForTimeout(500);
-    await page.screenshot({ path: path.join(outDir, '03b-after-overlays.png') });
+    await page.screenshot({
+      path: path.join(outDir, '03b-after-overlays.png'),
+    });
 
     // Click canvas for pointer lock / look (force past residual overlays)
     const canvas = page.locator('canvas').first();
@@ -251,7 +272,11 @@ try {
     if (/Contract cleared|Talk to someone|\+\$50/i.test(body)) {
       log('talk payout', 'PASS', 'contract / talk payout visible');
     } else {
-      log('talk payout', 'WARN', 'no contract payout text yet (may need NPC proximity)');
+      log(
+        'talk payout',
+        'WARN',
+        'no contract payout text yet (may need NPC proximity)'
+      );
     }
 
     // Try more combat clicks while moving
@@ -300,7 +325,9 @@ try {
   await page.screenshot({ path: path.join(outDir, '04-final.png') });
 } catch (e) {
   log('script error', 'FAIL', e.message || String(e));
-  await page.screenshot({ path: path.join(outDir, 'error.png') }).catch(() => {});
+  await page
+    .screenshot({ path: path.join(outDir, 'error.png') })
+    .catch(() => {});
 } finally {
   await browser.close();
 }
