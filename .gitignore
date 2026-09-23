@@ -34,3 +34,6 @@ coverage
 .husky/_
 IronHaven_*_MediaKit.zip
 IronHaven_v*.zip
+
+# Agent framework (not project code)
+.superpowers/
