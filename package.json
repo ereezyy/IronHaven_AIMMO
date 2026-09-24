@@ -54,7 +54,7 @@
     "@react-three/drei": "^9.102.3",
     "@react-three/fiber": "^8.15.19",
     "@react-three/postprocessing": "^2.16.2",
-    "@react-three/rapier": "^1.5.0",
+    "@react-three/rapier": "^2.2.0",
     "@supabase/supabase-js": "^2.116.0",
     "axios": "^1.15.2",
     "lucide-react": "^0.344.0",
