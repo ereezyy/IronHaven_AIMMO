@@ -5,8 +5,8 @@ import {
   skillTier,
   UPGRADE_STEP,
   MAX_SKILL_LEVEL,
-} from '../components/BlackMarket';
-import { DEATH_LOSS_FRACTION } from '../components/MMOGame';
+} from '../components/skillProgression';
+import { DEATH_LOSS_FRACTION } from '../components/deathPenalty';
 
 // The store auto-saves to Supabase on every mutation, but saveGameState
 // early-returns while playerId is null — so as long as we never assign a

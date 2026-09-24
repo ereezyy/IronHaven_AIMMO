@@ -55,6 +55,7 @@ import { Physics, CuboidCollider } from '@react-three/rapier';
 import * as THREE from 'three';
 import { useGameStore } from '../store/gameState';
 import { persistenceService } from '../lib/persistence';
+import { DEATH_LOSS_FRACTION } from './deathPenalty';
 import MMOPlayer from './MMOPlayer';
 import CharacterModel from './CharacterModel';
 import MMOWorld from './MMOWorld';
@@ -199,10 +200,7 @@ interface OtherPlayer {
   avatar?: AvatarWire | null;
 }
 
-// Loss aversion: dying drops a quarter of your cash on the street. Heat (the
-// wanted level) is what gets you killed, so the penalty makes careful,
-// de-escalating play pay off rather than reckless spree-running.
-export const DEATH_LOSS_FRACTION = 0.25;
+export { DEATH_LOSS_FRACTION };
 
 // Subtle lens fringing, radially modulated so it only shows near the screen
 // edges — cinematic without smearing the crosshair area.
