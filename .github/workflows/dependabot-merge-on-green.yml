@@ -1,0 +1,35 @@
+name: Dependabot merge on green
+on:
+  workflow_run:
+    workflows: ["CI/CD Standards"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    if: >
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    steps:
+      - name: Merge labeled Dependabot PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          if [ -z "$PR" ]; then echo "No PR associated with this run; exiting."; exit 0; fi
+          data=$(gh pr view "$PR" --repo "$REPO" --json author,labels,state)
+          state=$(echo "$data" | jq -r '.state')
+          author=$(echo "$data" | jq -r '.author.login')
+          labeled=$(echo "$data" | jq -r '.labels[].name' | grep -x automerge || true)
+          echo "PR #$PR state=$state author=$author labeled=[$labeled]"
+          case "$author" in *dependabot*) is_dep=1;; *) is_dep=0;; esac
+          if [ "$state" = "OPEN" ] && [ "$is_dep" = "1" ] && [ -n "$labeled" ]; then
+            gh pr merge "$PR" --repo "$REPO" --squash --delete-branch
+          else
+            echo "Conditions not met; skipping merge."
+          fi
