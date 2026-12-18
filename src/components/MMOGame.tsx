@@ -1588,11 +1588,9 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         const slot = weaponSlotFromDigit(e.code);
         if (slot != null) {
           const s = useGameStore.getState();
-          const owned = [
-            'fists',
-            ...s.inventory.filter((id) => weapons.some((w) => w.id === id)),
-          ];
-          const loadout = Array.from(new Set(owned));
+          const loadout = s.inventory.filter((id) =>
+            weapons.some((w) => w.id === id)
+          );
           const pick = loadout[slot];
           if (pick) {
             s.setCurrentWeaponId(pick);
@@ -1623,6 +1621,12 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       if (useGameStore.getState().playerStats.health <= 0) return;
       const st = useGameStore.getState();
       const weapon = st.getCurrentWeapon();
+      if (weapon.weaponType === 'consumable') {
+        const healed = Math.min(100, st.playerStats.health + weapon.damage);
+        st.updateStats({ health: healed });
+        gameAudio.play('ui', 0.2);
+        return;
+      }
       const combat = st.playerStats.skills.combat;
       const now = Date.now();
       if (now - lastAttack.current < attackCooldownMs(weapon.fireRate)) return;

@@ -299,4 +299,16 @@ describe('applyCharacter starting loadout', () => {
     useGameStore.getState().applyCharacter(defaultBuild('T'));
     expect(useGameStore.getState().currentWeaponId).toBe('cyber_pistol');
   });
+
+  it('populates all four loadout slots at spawn', () => {
+    reset();
+    useGameStore.setState({ _characterApplied: false });
+    useGameStore.getState().applyCharacter(defaultBuild('T'));
+    const inv = useGameStore.getState().inventory;
+    expect(inv).toHaveLength(4);
+    expect(inv[0]).toBe('cyber_pistol'); // 1 = secondary
+    expect(inv[1]).toBe('plasma_rifle'); // 2 = primary
+    expect(inv[2]).toBe('frag_grenade'); // 3 = throwable
+    expect(inv[3]).toBe('health_stim'); // 4 = consumable
+  });
 });

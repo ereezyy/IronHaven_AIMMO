@@ -12,7 +12,15 @@ export interface Weapon {
   ammo: number;
   maxAmmo: number;
   reloadTime: number; // seconds
-  weaponType: 'melee' | 'pistol' | 'rifle' | 'shotgun' | 'sniper' | 'energy';
+  weaponType:
+    | 'melee'
+    | 'pistol'
+    | 'rifle'
+    | 'shotgun'
+    | 'sniper'
+    | 'energy'
+    | 'throwable'
+    | 'consumable';
   rarity: 'common' | 'rare' | 'epic' | 'legendary';
 }
 
@@ -88,6 +96,30 @@ export const weapons: Weapon[] = [
     reloadTime: 3.5,
     weaponType: 'energy',
     rarity: 'epic',
+  },
+  {
+    id: 'frag_grenade',
+    name: 'Frag Grenade',
+    damage: 90,
+    range: 18,
+    fireRate: 1,
+    ammo: 3,
+    maxAmmo: 3,
+    reloadTime: 0,
+    weaponType: 'throwable',
+    rarity: 'common',
+  },
+  {
+    id: 'health_stim',
+    name: 'Health Stim',
+    damage: 40,
+    range: 0,
+    fireRate: 1,
+    ammo: 3,
+    maxAmmo: 3,
+    reloadTime: 0,
+    weaponType: 'consumable',
+    rarity: 'common',
   },
 ];
 
