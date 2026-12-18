@@ -17,6 +17,7 @@ import {
   CHARACTER_CONTROLLER,
   PLAYER_MOTION,
 } from '../game/physicsColliders';
+import { readMouseSensitivity } from '../game/mouseSettings';
 import type { GearLevel, ArchetypeId } from '../game/character';
 import type { AvatarParts } from '../game/avatarParts';
 
@@ -139,10 +140,11 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     const handleMouseMove = (e: MouseEvent) => {
       if (isPointerLocked.current) {
-        mouseX.current -= e.movementX * 0.002;
+        const s = readMouseSensitivity();
+        mouseX.current -= e.movementX * 0.002 * s;
         mouseY.current = Math.max(
           -Math.PI / 2,
-          Math.min(Math.PI / 2, mouseY.current - e.movementY * 0.002)
+          Math.min(Math.PI / 2, mouseY.current - e.movementY * 0.002 * s)
         );
       }
     };

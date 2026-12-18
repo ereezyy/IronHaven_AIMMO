@@ -35,6 +35,7 @@ import {
   isWeaponDigit,
   weaponSlotFromDigit,
 } from '../game/inputBindings';
+import { readMouseSensitivity, writeMouseSensitivity } from '../game/mouseSettings';
 import { resolveBootGfxTier, vfxDensityForTier } from '../lib/playerExperience';
 import {
   ActiveObjectiveBar,
@@ -1525,6 +1526,12 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       } else if (e.code === 'KeyF' && !blocked) {
         if (drivingRef.current) vehicleExitApi.current?.();
         else vehicleEnterApi.current?.();
+      } else if (e.code === 'BracketLeft' && !blocked) {
+        writeMouseSensitivity(readMouseSensitivity() - 0.1);
+        gameAudio.play('ui', 0.15);
+      } else if (e.code === 'BracketRight' && !blocked) {
+        writeMouseSensitivity(readMouseSensitivity() + 0.1);
+        gameAudio.play('ui', 0.15);
       } else if (e.code === 'KeyE' && !blocked) {
         if (nearestRef.current) openDialogue(nearestRef.current);
         else if (nearestShopRef.current) {
