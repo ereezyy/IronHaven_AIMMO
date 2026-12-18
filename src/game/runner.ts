@@ -12,3 +12,21 @@ export function approachSpeed(current: number, target: number, dt: number) {
   const step = motion.acceleration * dt;
   return current + Math.max(-step, Math.min(step, target - current));
 }
+
+export const COYOTE_TIME = 0.15;
+export const JUMP_BUFFER_TIME = 0.15;
+
+/**
+ * A jump fires when a request is still fresh (buffer window) AND the player
+ * is grounded or still within coyote time after walking off a ledge. This
+ * makes jump feel forgiving instead of eating inputs.
+ */
+export function canJump(
+  buffered: boolean,
+  bufferAge: number,
+  grounded: boolean,
+  airTime: number,
+): boolean {
+  if (!buffered || bufferAge > JUMP_BUFFER_TIME) return false;
+  return grounded || airTime <= COYOTE_TIME;
+}

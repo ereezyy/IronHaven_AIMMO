@@ -16,7 +16,7 @@ import {
   CHARACTER_CONTROLLER,
   PLAYER_MOTION,
 } from '../game/physicsColliders';
-import { approachSpeed, runSpeed } from '../game/runner';
+import { approachSpeed, canJump, COYOTE_TIME, runSpeed } from '../game/runner';
 import { readMouseSensitivity } from '../game/mouseSettings';
 import type { GearLevel, ArchetypeId } from '../game/character';
 import type { AvatarParts } from '../game/avatarParts';
@@ -91,6 +91,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
   const energy = useRef(100);
   const queuedJump = useRef(false);
+  const queuedJumpAt = useRef(0);
+  const lastGroundedAt = useRef(0);
   const padHeld = useRef(false);
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
@@ -104,7 +106,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       )
         return;
       e.preventDefault();
-      if (grounded.current) queuedJump.current = true;
+      queuedJump.current = true;
+      queuedJumpAt.current = performance.now() / 1000;
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
@@ -336,10 +339,16 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     energy.current = nextStamina;
     if (staminaRef) staminaRef.current = nextStamina;
 
-    const jump = queuedJump.current || (padJump && !padHeld.current);
+    const jumpNow = performance.now() / 1000;
+    if (grounded.current) lastGroundedAt.current = jumpNow;
+    const airTime = grounded.current ? 0 : jumpNow - lastGroundedAt.current;
+    const bufferAge = queuedJump.current ? jumpNow - queuedJumpAt.current : Infinity;
+    const jump =
+      canJump(queuedJump.current, bufferAge, grounded.current, airTime) ||
+      (padJump && !padHeld.current && (grounded.current || airTime <= COYOTE_TIME));
     queuedJump.current = false;
     padHeld.current = padJump;
-    if (jump && grounded.current) {
+    if (jump) {
       newVelocity.y = jumpForce;
       grounded.current = false;
       gameAudio.play('jump', 0.22);
