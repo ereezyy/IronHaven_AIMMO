@@ -98,6 +98,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   const dodgeCd = useRef(0);
   const prevDodge = useRef(false);
   const dodgeDir = useRef(new THREE.Vector3());
+  const crouchRef = useRef(0);
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (
@@ -288,6 +289,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     const moveSpeed = crouch
       ? PLAYER_MOTION.crouchSpeed
       : runSpeed(sprint || padSprint, stamina);
+    crouchRef.current = crouch ? 1 : 0;
     const jumpForce = PLAYER_MOTION.jumpForce;
     const gravity = PLAYER_MOTION.gravity;
 
@@ -471,6 +473,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
             bodyScale={bodyScale}
             parts={parts}
             deadRef={deadRef}
+            crouchRef={crouchRef}
           />
         </group>
 

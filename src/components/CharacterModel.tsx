@@ -63,6 +63,8 @@ interface CharacterModelProps {
   fireRef?: React.MutableRefObject<number>;
   /** When true, plays the procedural death collapse (Stage D). */
   deadRef?: React.MutableRefObject<boolean>;
+  /** 0→1 crouch amount; sinks the model to a lower profile (no new clip). */
+  crouchRef?: React.MutableRefObject<number>;
 }
 
 interface GearRig {
@@ -201,6 +203,7 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   flashRef,
   fireRef,
   deadRef,
+  crouchRef,
 }) => {
   const group = useRef<THREE.Group>(null);
   const { scene, animations } = useGLTF(MODEL_URL);
@@ -212,6 +215,7 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   const materials = useRef<THREE.MeshStandardMaterial[]>([]);
   // Seconds since death started; -1 while alive (collapse not running).
   const deathClock = useRef(-1);
+  const crouchAmt = useRef(0);
 
   // Flinch targets resolved once per clone; missing bones are skipped so a
   // future rig swap can never crash the frame loop. GLTFLoader sanitizes
@@ -378,11 +382,15 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
         g.position.y = -pose.sink * rig.h;
       }
       mixer.timeScale *= pose.mixerScale;
-    } else if (deathClock.current >= 0) {
-      deathClock.current = -1;
+    } else {
+      if (deathClock.current >= 0) deathClock.current = -1;
+      // Procedural crouch: sink + slight forward pitch, no new clip required.
+      const crouchTarget = crouchRef?.current ?? 0;
+      crouchAmt.current +=
+        (crouchTarget - crouchAmt.current) * Math.min(1, delta * 12);
       if (g) {
-        g.rotation.x = 0;
-        g.position.y = 0;
+        g.rotation.x = crouchAmt.current * 0.12;
+        g.position.y = -crouchAmt.current * 0.35 * rig.h;
       }
     }
   });
