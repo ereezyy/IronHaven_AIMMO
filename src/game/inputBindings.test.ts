@@ -77,6 +77,12 @@ describe('in-world digit bindings', () => {
     expect(crouch!.keys).toContain('CtrlRight');
   });
 
+  it('dodge is on C', () => {
+    const dodge = KEYBOARD_MAP.find((b) => b.name === 'dodge');
+    expect(dodge).toBeDefined();
+    expect(dodge!.keys).toContain('KeyC');
+  });
+
   it('exposes the full movement + action bindings', () => {
     const names = KEYBOARD_MAP.map((b) => b.name);
     for (const n of [

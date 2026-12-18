@@ -1623,7 +1623,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         }
       } else if (e.code === 'KeyV' && !blocked) {
         harvestApi.current?.();
-      } else if (e.code === 'KeyC' && !blocked) {
+      } else if (e.code === 'KeyX' && !blocked) {
         castApi.current?.();
       } else if (e.code === 'KeyH' && !blocked) {
         if (useGameStore.getState().useStim()) gameAudio.play('talk', 0.2);

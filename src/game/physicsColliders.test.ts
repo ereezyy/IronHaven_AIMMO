@@ -67,6 +67,14 @@ describe('PLAYER_MOTION', () => {
     expect(PLAYER_MOTION.walkSpeed).toBeLessThan(PLAYER_MOTION.sprintSpeed);
     expect(PLAYER_MOTION.sprintSpeed).toBeGreaterThanOrEqual(10);
   });
+
+  it('dodge dash is a fast short burst', () => {
+    expect(PLAYER_MOTION.dodgeSpeed).toBeGreaterThan(PLAYER_MOTION.sprintSpeed);
+    expect(PLAYER_MOTION.dodgeDuration).toBeGreaterThan(0);
+    expect(PLAYER_MOTION.dodgeCooldown).toBeGreaterThan(
+      PLAYER_MOTION.dodgeDuration
+    );
+  });
 });
 
 describe('groundColliderSpec', () => {

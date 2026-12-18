@@ -94,6 +94,10 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   const queuedJumpAt = useRef(0);
   const lastGroundedAt = useRef(0);
   const padHeld = useRef(false);
+  const dodgeTimer = useRef(0);
+  const dodgeCd = useRef(0);
+  const prevDodge = useRef(false);
+  const dodgeDir = useRef(new THREE.Vector3());
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (
@@ -241,7 +245,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       }
     }
 
-    const { forward, backward, left, right, sprint, crouch } = get();
+    const { forward, backward, left, right, sprint, crouch, dodge } = get();
 
     // Soft gamepad support (first connected pad).
     let padFwd = 0;
@@ -303,16 +307,33 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     const newVelocity = velocity.current;
 
-    newVelocity.x = approachSpeed(
-      newVelocity.x,
-      inputVector.x * moveSpeed,
-      delta
-    );
-    newVelocity.z = approachSpeed(
-      newVelocity.z,
-      inputVector.z * moveSpeed,
-      delta
-    );
+    // Combat dodge: a short dash in the facing direction.
+    const dodgeNow = dodge && !prevDodge.current;
+    prevDodge.current = dodge;
+    if (dodgeNow && dodgeCd.current <= 0 && grounded.current) {
+      dodgeTimer.current = PLAYER_MOTION.dodgeDuration;
+      dodgeCd.current = PLAYER_MOTION.dodgeCooldown;
+      dodgeDir.current.set(-Math.sin(mouseX.current), 0, -Math.cos(mouseX.current));
+      gameAudio.play('jump', 0.18);
+    }
+    dodgeCd.current = Math.max(0, dodgeCd.current - delta);
+    if (dodgeTimer.current > 0) {
+      dodgeTimer.current = Math.max(0, dodgeTimer.current - delta);
+      const fade = dodgeTimer.current / PLAYER_MOTION.dodgeDuration;
+      newVelocity.x = dodgeDir.current.x * PLAYER_MOTION.dodgeSpeed * fade;
+      newVelocity.z = dodgeDir.current.z * PLAYER_MOTION.dodgeSpeed * fade;
+    } else {
+      newVelocity.x = approachSpeed(
+        newVelocity.x,
+        inputVector.x * moveSpeed,
+        delta
+      );
+      newVelocity.z = approachSpeed(
+        newVelocity.z,
+        inputVector.z * moveSpeed,
+        delta
+      );
+    }
 
     let nextStamina = stamina;
 
