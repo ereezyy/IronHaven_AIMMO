@@ -65,6 +65,10 @@ interface CharacterModelProps {
   deadRef?: React.MutableRefObject<boolean>;
   /** 0→1 crouch amount; sinks the model to a lower profile (no new clip). */
   crouchRef?: React.MutableRefObject<number>;
+  /** 0→1 dodge amount; pitches forward like a combat roll/lunge. */
+  dodgeRef?: React.MutableRefObject<number>;
+  /** 0→1 airborne amount; leans forward like a leap. */
+  airRef?: React.MutableRefObject<number>;
 }
 
 interface GearRig {
@@ -204,6 +208,8 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   fireRef,
   deadRef,
   crouchRef,
+  dodgeRef,
+  airRef,
 }) => {
   const group = useRef<THREE.Group>(null);
   const { scene, animations } = useGLTF(MODEL_URL);
@@ -216,6 +222,8 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   // Seconds since death started; -1 while alive (collapse not running).
   const deathClock = useRef(-1);
   const crouchAmt = useRef(0);
+  const dodgeAmt = useRef(0);
+  const airAmt = useRef(0);
 
   // Flinch targets resolved once per clone; missing bones are skipped so a
   // future rig swap can never crash the frame loop. GLTFLoader sanitizes
@@ -384,13 +392,23 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
       mixer.timeScale *= pose.mixerScale;
     } else {
       if (deathClock.current >= 0) deathClock.current = -1;
-      // Procedural crouch: sink + slight forward pitch, no new clip required.
+      // Procedural poses (no new clips): crouch sinks, dodge pitches forward
+      // like a roll, air leans forward like a leap.
       const crouchTarget = crouchRef?.current ?? 0;
       crouchAmt.current +=
         (crouchTarget - crouchAmt.current) * Math.min(1, delta * 12);
+      const dodgeTarget = dodgeRef?.current ?? 0;
+      dodgeAmt.current +=
+        (dodgeTarget - dodgeAmt.current) * Math.min(1, delta * 20);
+      const airTarget = airRef?.current ?? 0;
+      airAmt.current += (airTarget - airAmt.current) * Math.min(1, delta * 10);
       if (g) {
-        g.rotation.x = crouchAmt.current * 0.12;
-        g.position.y = -crouchAmt.current * 0.35 * rig.h;
+        g.rotation.x =
+          crouchAmt.current * 0.12 +
+          dodgeAmt.current * 0.85 +
+          airAmt.current * 0.18;
+        g.position.y =
+          -crouchAmt.current * 0.35 * rig.h - dodgeAmt.current * 0.18 * rig.h;
       }
     }
   });

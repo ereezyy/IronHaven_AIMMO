@@ -99,6 +99,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   const prevDodge = useRef(false);
   const dodgeDir = useRef(new THREE.Vector3());
   const crouchRef = useRef(0);
+  const dodgeRef = useRef(0);
+  const airRef = useRef(0);
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (
@@ -290,6 +292,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       ? PLAYER_MOTION.crouchSpeed
       : runSpeed(sprint || padSprint, stamina);
     crouchRef.current = crouch ? 1 : 0;
+    dodgeRef.current = dodgeTimer.current > 0 ? 1 : 0;
+    airRef.current = grounded.current ? 0 : 1;
     const jumpForce = PLAYER_MOTION.jumpForce;
     const gravity = PLAYER_MOTION.gravity;
 
@@ -313,7 +317,10 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     const dodgeNow = dodge && !prevDodge.current;
     prevDodge.current = dodge;
     if (dodgeNow && dodgeCd.current <= 0 && grounded.current) {
-      dodgeTimer.current = PLAYER_MOTION.dodgeDuration;
+      dodgeTimer.current =
+        sprint || padSprint
+          ? PLAYER_MOTION.slideDuration
+          : PLAYER_MOTION.dodgeDuration;
       dodgeCd.current = PLAYER_MOTION.dodgeCooldown;
       dodgeDir.current.set(-Math.sin(mouseX.current), 0, -Math.cos(mouseX.current));
       gameAudio.play('jump', 0.18);
@@ -474,6 +481,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
             parts={parts}
             deadRef={deadRef}
             crouchRef={crouchRef}
+            dodgeRef={dodgeRef}
+            airRef={airRef}
           />
         </group>
 
