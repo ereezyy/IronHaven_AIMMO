@@ -13,6 +13,7 @@ import {
   Sparkles,
   Html,
   Preload,
+  useKeyboardControls,
   useProgress,
 } from '@react-three/drei';
 import {
@@ -348,10 +349,12 @@ const ThirdPersonCamera: React.FC<{
   shakeRef: React.MutableRefObject<number>;
 }> = ({ targetRef, rotationRef, pitchRef, aimRef, originRef, shakeRef }) => {
   const { camera } = useThree();
+  const [, getKeys] = useKeyboardControls();
   const distance = useRef(3.8);
   const offset = useRef(new THREE.Vector3());
   const ideal = useRef(new THREE.Vector3());
   const look = useRef(new THREE.Vector3());
+  const fov = useRef(75);
 
   useEffect(() => {
     const handleWheel = (e: WheelEvent) => {
@@ -405,6 +408,13 @@ const ThirdPersonCamera: React.FC<{
 
     look.current.copy(ideal.current).addScaledVector(aim, 8);
     camera.lookAt(look.current);
+
+    // Sprint widens the FOV for a sense of speed.
+    const sprinting = getKeys().sprint;
+    const targetFov = sprinting ? 82 : 75;
+    fov.current += (targetFov - fov.current) * Math.min(1, delta * 8);
+    camera.fov = fov.current;
+    camera.updateProjectionMatrix();
   });
 
   return null;
