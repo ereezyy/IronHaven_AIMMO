@@ -282,12 +282,12 @@ const OpeningCinematic: React.FC<OpeningCinematicProps> = ({ onComplete }) => {
         <ContextLossGuard>
           <EffectComposer multisampling={0}>
             <Bloom
-              intensity={1.25}
+              intensity={1.1}
               luminanceThreshold={0.12}
               luminanceSmoothing={0.75}
               mipmapBlur
-              radius={0.95}
-              kernelSize={KernelSize.HUGE}
+              radius={0.9}
+              kernelSize={KernelSize.MEDIUM}
             />
             <Noise
               premultiply
