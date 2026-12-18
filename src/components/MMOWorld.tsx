@@ -8,6 +8,7 @@ import {
   CITY_STREET_LIGHTS,
 } from '../game/cityLayout';
 import CityProps from './CityProps';
+import RobotProps from './RobotProps';
 
 // --- free CC0 Poly Haven PBR maps (served from /public/textures) ---
 
@@ -240,6 +241,8 @@ const MMOWorld: React.FC<{ light?: boolean }> = ({ light = false }) => {
 
       {/* CC0 Poly Haven street clutter (barrels, hydrants, crates, …). */}
       <CityProps />
+      {/* CC0 animated mech NPCs (three.js RobotExpressive). */}
+      <RobotProps />
 
       {trees.map((tree) => (
         <group key={tree.id} position={tree.position}>
