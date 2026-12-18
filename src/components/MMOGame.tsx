@@ -355,6 +355,7 @@ const ThirdPersonCamera: React.FC<{
   const ideal = useRef(new THREE.Vector3());
   const look = useRef(new THREE.Vector3());
   const fov = useRef(75);
+  const crouchHeight = useRef(0.64);
 
   useEffect(() => {
     const handleWheel = (e: WheelEvent) => {
@@ -372,6 +373,10 @@ const ThirdPersonCamera: React.FC<{
   useFrame((_, delta) => {
     const target = targetRef.current;
     const rot = rotationRef.current;
+    const crouching = getKeys().crouch;
+    const targetHeight = crouching ? 0.3 : 0.64;
+    crouchHeight.current +=
+      (targetHeight - crouchHeight.current) * Math.min(1, delta * 10);
 
     const pitch = pitchRef.current - 0.045;
     const cos = Math.cos(pitch);
@@ -381,7 +386,7 @@ const ThirdPersonCamera: React.FC<{
       -Math.cos(rot) * cos
     );
     const origin = originRef.current.copy(target);
-    origin.y += 0.64;
+    origin.y += crouchHeight.current;
     // A shoulder view leaves the reticle clear. Pull the boom in at walls.
     const side = offset.current.set(Math.cos(rot), 0, -Math.sin(rot));
     origin.addScaledVector(
