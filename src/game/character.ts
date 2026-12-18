@@ -35,6 +35,8 @@ export interface CharacterBuild {
   };
   /** Equipped modular GLB parts, slot -> part id (Stage E). */
   parts: AvatarParts;
+  /** Optional combat weapon the runner wants equipped at spawn. */
+  startingWeaponId?: string;
 }
 
 export interface ArchetypeDef {

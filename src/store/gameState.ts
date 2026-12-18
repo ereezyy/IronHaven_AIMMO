@@ -847,6 +847,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     const arch =
       ARCHETYPES.find((a) => a.id === build.archetype) || ARCHETYPES[0];
     const skills = resolveSkills(build);
+    const chosen = build.startingWeaponId;
+    const kit = [...arch.startingKit];
+    if (chosen && !kit.includes(chosen)) kit.push(chosen);
     set({
       _characterApplied: true,
       character: build,
@@ -856,8 +859,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         money: arch.startingMoney,
         skills,
       },
-      inventory: [...arch.startingKit],
-      currentWeaponId: arch.startingKit[0] || 'fists',
+      inventory: kit,
+      currentWeaponId: chosen || arch.startingKit[0] || 'fists',
     });
   },
   harvestIntoBag: (yields) => {

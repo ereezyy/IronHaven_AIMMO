@@ -7,6 +7,7 @@ import {
   MAX_SKILL_LEVEL,
 } from '../components/skillProgression';
 import { DEATH_LOSS_FRACTION } from '../components/deathPenalty';
+import { defaultBuild } from '../game/character';
 
 // The store auto-saves to Supabase on every mutation, but saveGameState
 // early-returns while playerId is null — so as long as we never assign a
@@ -276,5 +277,26 @@ describe('safehouse stash — deposit and withdraw', () => {
     const s = useGameStore.getState();
     expect(s.bag.scrap).toBe(3);
     expect(s.stash.scrap).toBe(0);
+  });
+});
+
+describe('applyCharacter starting loadout', () => {
+  it('equips the chosen starting weapon and adds it to inventory', () => {
+    reset();
+    useGameStore.setState({ _characterApplied: false });
+    const build = defaultBuild('T');
+    build.startingWeaponId = 'quantum_shotgun';
+    useGameStore.getState().applyCharacter(build);
+    const s = useGameStore.getState();
+    expect(s.currentWeaponId).toBe('quantum_shotgun');
+    expect(s.inventory).toContain('quantum_shotgun');
+    expect(s.inventory).toContain('cyber_pistol');
+  });
+
+  it('defaults to the archetype pistol when no weapon is chosen', () => {
+    reset();
+    useGameStore.setState({ _characterApplied: false });
+    useGameStore.getState().applyCharacter(defaultBuild('T'));
+    expect(useGameStore.getState().currentWeaponId).toBe('cyber_pistol');
   });
 });

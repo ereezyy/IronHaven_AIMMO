@@ -18,6 +18,7 @@ import {
   ensureWeaponPart,
 } from '../game/avatarParts';
 import { gameAudio } from '../lib/gameAudio';
+import { weapons } from './WeaponSystem';
 import CharacterModel from './CharacterModel';
 
 interface CharacterCreatorProps {
@@ -186,6 +187,40 @@ const CharacterCreator: React.FC<CharacterCreatorProps> = ({ onComplete }) => {
                     </span>
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] tracking-[0.28em] uppercase text-neutral-500 mb-2">
+                starting weapon
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                {weapons
+                  .filter((w) => w.weaponType !== 'melee')
+                  .map((w) => {
+                    const selected =
+                      (build.startingWeaponId ?? arch.startingKit[0]) === w.id;
+                    return (
+                      <button
+                        key={w.id}
+                        onClick={() =>
+                          setBuild((b) => ({ ...b, startingWeaponId: w.id }))
+                        }
+                        className={`px-2 py-1.5 border text-left transition-colors ${
+                          selected
+                            ? 'border-[#c03a30] bg-[#c03a30]/10 text-neutral-100'
+                            : 'border-[#1a1c1f] text-neutral-400 hover:border-[#333]'
+                        }`}
+                      >
+                        <span className="block text-[10px] tracking-[0.12em] uppercase">
+                          {w.name}
+                        </span>
+                        <span className="block text-neutral-600 normal-case text-[9px]">
+                          {w.weaponType} · {w.damage} dmg
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
             </div>
 
