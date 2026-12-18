@@ -6,6 +6,7 @@ import {
   EMOTES,
   GFX_KEY,
   AI_PANEL_KEY,
+  KEYBOARD_MAP,
 } from './inputBindings';
 
 function key(
@@ -60,5 +61,28 @@ describe('in-world digit bindings', () => {
     expect(GFX_KEY).toBe('KeyG');
     expect(AI_PANEL_KEY).toBe('KeyI');
     expect(GFX_KEY).not.toBe(AI_PANEL_KEY);
+  });
+
+  it('sprint works on both Shift keys', () => {
+    const sprint = KEYBOARD_MAP.find((b) => b.name === 'sprint');
+    expect(sprint).toBeDefined();
+    expect(sprint!.keys).toContain('ShiftLeft');
+    expect(sprint!.keys).toContain('ShiftRight');
+  });
+
+  it('exposes the full movement + action bindings', () => {
+    const names = KEYBOARD_MAP.map((b) => b.name);
+    for (const n of [
+      'forward',
+      'backward',
+      'left',
+      'right',
+      'jump',
+      'sprint',
+      'interact',
+      'attack',
+    ]) {
+      expect(names).toContain(n);
+    }
   });
 });

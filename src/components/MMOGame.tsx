@@ -30,6 +30,7 @@ import {
   AI_PANEL_KEY,
   EMOTES,
   GFX_KEY,
+  KEYBOARD_MAP,
   isEmoteDigit,
   isWeaponDigit,
   weaponSlotFromDigit,
@@ -1717,18 +1718,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
 
   return (
     <div className="w-full h-screen bg-black relative">
-      <KeyboardControls
-        map={[
-          { name: 'forward', keys: ['KeyW', 'ArrowUp'] },
-          { name: 'backward', keys: ['KeyS', 'ArrowDown'] },
-          { name: 'left', keys: ['KeyA', 'ArrowLeft'] },
-          { name: 'right', keys: ['KeyD', 'ArrowRight'] },
-          { name: 'jump', keys: ['Space'] },
-          { name: 'sprint', keys: ['ShiftLeft'] },
-          { name: 'interact', keys: ['KeyE'] },
-          { name: 'attack', keys: ['Mouse0'] },
-        ]}
-      >
+      <KeyboardControls map={KEYBOARD_MAP}>
         <Canvas
           shadows
           dpr={gfx.dpr}

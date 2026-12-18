@@ -53,3 +53,25 @@ export const EMOTES: Record<string, string> = {
 export const GFX_KEY = 'KeyG';
 /** AI director panel (G is graphics). */
 export const AI_PANEL_KEY = 'KeyI';
+
+export interface KeyBinding {
+  name: string;
+  keys: string[];
+}
+
+/**
+ * Shared three/drei `KeyboardControls` map. Kept module-level so the array has
+ * a stable reference — rebuilding it inline on every React render would
+ * re-register the key bindings mid-game and drop presses. Sprint is on both
+ * Shift keys.
+ */
+export const KEYBOARD_MAP: KeyBinding[] = [
+  { name: 'forward', keys: ['KeyW', 'ArrowUp'] },
+  { name: 'backward', keys: ['KeyS', 'ArrowDown'] },
+  { name: 'left', keys: ['KeyA', 'ArrowLeft'] },
+  { name: 'right', keys: ['KeyD', 'ArrowRight'] },
+  { name: 'jump', keys: ['Space'] },
+  { name: 'sprint', keys: ['ShiftLeft', 'ShiftRight'] },
+  { name: 'interact', keys: ['KeyE'] },
+  { name: 'attack', keys: ['Mouse0'] },
+];
