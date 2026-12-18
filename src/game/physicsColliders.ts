@@ -87,6 +87,60 @@ export function buildingBlocked(x: number, z: number): boolean {
   return false;
 }
 
+function segmentHitsBox(
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number,
+  minX: number,
+  minZ: number,
+  maxX: number,
+  maxZ: number
+): boolean {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  let tmin = 0;
+  let tmax = 1;
+
+  if (Math.abs(dx) < 1e-9) {
+    if (x1 <= minX || x1 >= maxX) return false;
+  } else {
+    let t1 = (minX - x1) / dx;
+    let t2 = (maxX - x1) / dx;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return false;
+  }
+
+  if (Math.abs(dz) < 1e-9) {
+    if (z1 <= minZ || z1 >= maxZ) return false;
+  } else {
+    let t1 = (minZ - z1) / dz;
+    let t2 = (maxZ - z1) / dz;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return false;
+  }
+
+  return true;
+}
+
+/** True when the 2D segment (x1,z1)→(x2,z2) passes through any building. */
+export function lineOfSightBlocked(
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number
+): boolean {
+  for (const b of buildingAabbs) {
+    if (segmentHitsBox(x1, z1, x2, z2, b.minX, b.minZ, b.maxX, b.maxZ))
+      return true;
+  }
+  return false;
+}
+
 /** Safehouse shell (must match the SafehouseLayer mesh: 5 × 3.2 × 4 box). */
 export function safehouseColliderSpec(): CuboidSpec {
   const [x, , z] = SAFEHOUSE.position;

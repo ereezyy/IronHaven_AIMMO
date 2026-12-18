@@ -2,7 +2,7 @@
 // The manager component owns rendering; this module owns behavior.
 
 import { isSafeZoneAt, isSpawnProtected } from './zones';
-import { buildingBlocked } from './physicsColliders';
+import { buildingBlocked, lineOfSightBlocked } from './physicsColliders';
 
 export type NpcType =
   | 'civilian'
@@ -296,7 +296,12 @@ function decideMood(
     const rangeMul = 1.2 + heat * 0.55;
     const rangeSq = AGGRO_RANGE * AGGRO_RANGE * rangeMul * rangeMul;
     const shouldHunt = heat > 0 || p.kills > 2;
-    npc.mood = shouldHunt && distSq < rangeSq ? 'hostile' : 'calm';
+    npc.mood =
+      shouldHunt &&
+      distSq < rangeSq &&
+      !lineOfSightBlocked(npc.x, npc.z, p.x, p.z)
+        ? 'hostile'
+        : 'calm';
     // Hot pursuits move faster.
     if (npc.mood === 'hostile') {
       npc.speed = BASE.police.speed * (1 + heat * 0.08);
@@ -307,7 +312,8 @@ function decideMood(
     // High heat makes crews twitchy too — they don't want your mess on them.
     const heatAggro = p.wanted >= 3 && distSq < AGGRO_RANGE * AGGRO_RANGE * 0.6;
     npc.mood =
-      (p.reputation < 20 && distSq < AGGRO_RANGE * AGGRO_RANGE) || heatAggro
+      ((p.reputation < 20 && distSq < AGGRO_RANGE * AGGRO_RANGE) || heatAggro) &&
+      !lineOfSightBlocked(npc.x, npc.z, p.x, p.z)
         ? 'hostile'
         : 'calm';
   } else {

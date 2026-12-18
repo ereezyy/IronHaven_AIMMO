@@ -95,24 +95,24 @@ describe('mood transitions', () => {
 
   it('police turns hostile near a wanted player', () => {
     const events: never[] = [];
-    const near = npcOf('police', { x: 65, z: 0 });
-    tickNpc(near, player({ x: 60, wanted: 1 }), 0.016, events);
+    const near = npcOf('police', { x: 15, z: 0 });
+    tickNpc(near, player({ x: 15.5, wanted: 1 }), 0.016, events);
     expect(near.mood).toBe('hostile');
 
-    const farClean = npcOf('police', { x: 65, z: 0 });
-    tickNpc(farClean, player({ x: 60 }), 0.016, events);
+    const farClean = npcOf('police', { x: 15, z: 0 });
+    tickNpc(farClean, player({ x: 15.5 }), 0.016, events);
     expect(farClean.mood).toBe('calm');
   });
 
   it('gangster/hitman/boss turn hostile on low reputation within aggro range', () => {
     const events: never[] = [];
     for (const t of ['gangster', 'hitman', 'boss'] as NpcType[]) {
-      const hostile = npcOf(t, { x: 65, z: 0 });
-      tickNpc(hostile, player({ x: 60, reputation: 0 }), 0.016, events);
+      const hostile = npcOf(t, { x: 15, z: 0 });
+      tickNpc(hostile, player({ x: 15.5, reputation: 0 }), 0.016, events);
       expect(hostile.mood).toBe('hostile');
 
-      const friendly = npcOf(t, { x: 65, z: 0 });
-      tickNpc(friendly, player({ x: 60, reputation: 50 }), 0.016, events);
+      const friendly = npcOf(t, { x: 15, z: 0 });
+      tickNpc(friendly, player({ x: 15.5, reputation: 50 }), 0.016, events);
       expect(friendly.mood).toBe('calm');
     }
   });
@@ -139,8 +139,8 @@ describe('combat', () => {
   it('a hostile npc in melee range emits a damage event on cooldown', () => {
     const events: NpcEvent[] = [];
     // Outside the safe spawn zone so aggro is allowed.
-    const g = npcOf('gangster', { x: 60, z: 0 });
-    tickNpc(g, player({ x: 61, z: 0, reputation: 0 }), 0.016, events);
+    const g = npcOf('gangster', { x: 15, z: 0 });
+    tickNpc(g, player({ x: 15.5, z: 0, reputation: 0 }), 0.016, events);
     expect(g.mood).toBe('hostile');
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ kind: 'damage', amount: 15 });

@@ -7,6 +7,7 @@ import {
   groundColliderSpec,
   buildingColliderSpecs,
   buildingBlocked,
+  lineOfSightBlocked,
   safehouseColliderSpec,
 } from './physicsColliders';
 import { CITY_BUILDINGS, CITY_RADIUS } from './cityLayout';
@@ -119,6 +120,18 @@ describe('buildingColliderSpecs', () => {
     expect(
       buildingBlocked(b.position[0] + b.halfExtents[0] + 2, b.position[2])
     ).toBe(false);
+  });
+
+  it('lineOfSightBlocked detects a building between two points', () => {
+    const [b] = buildingColliderSpecs();
+    const cx = b.position[0];
+    const cz = b.position[2];
+    const hx = b.halfExtents[0];
+    const hz = b.halfExtents[2];
+    // A line straight through the building is blocked.
+    expect(lineOfSightBlocked(cx - hx - 5, cz, cx + hx + 5, cz)).toBe(true);
+    // The spawn plaza (kept clear of buildings) is open.
+    expect(lineOfSightBlocked(0, 0, 5, 5)).toBe(false);
   });
 });
 
