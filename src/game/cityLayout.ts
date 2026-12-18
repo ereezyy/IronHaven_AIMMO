@@ -25,7 +25,8 @@ export type CityPropKind =
   | 'propane_tank'
   | 'wooden_crate_01'
   | 'trashbag'
-  | 'street_lamp_01';
+  | 'street_lamp_01'
+  | 'covered_car';
 
 export interface CityStreetProp {
   id: string;
@@ -174,6 +175,13 @@ export const CITY_STREET_PROPS: CityStreetProp[] = Array.from(
     };
   }
 );
+
+/** A few parked cars (Poly Haven CC0) at the spawn-plaza edge. */
+export const CITY_VEHICLES: CityStreetProp[] = [
+  { id: 'car_0', kind: 'covered_car', position: [15, 0, 0], rotation: 0, scale: 1 },
+  { id: 'car_1', kind: 'covered_car', position: [-15, 0, 0], rotation: Math.PI, scale: 1 },
+  { id: 'car_2', kind: 'covered_car', position: [0, 0, 15], rotation: 0, scale: 1 },
+];
 
 /** Local path for a Poly Haven 1k glTF prop package under /public. */
 export function propModelUrl(kind: CityPropKind): string {

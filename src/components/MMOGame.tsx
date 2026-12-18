@@ -79,6 +79,7 @@ import {
   buildingColliderSpecs,
   groundColliderSpec,
   safehouseColliderSpec,
+  vehicleColliderSpecs,
 } from '../game/physicsColliders';
 import {
   attackCooldownMs,
@@ -322,6 +323,7 @@ const StaticWorldColliders: React.FC = () => {
   const buildings = React.useMemo(() => buildingColliderSpecs(), []);
   const ground = React.useMemo(() => groundColliderSpec(), []);
   const safehouse = React.useMemo(() => safehouseColliderSpec(), []);
+  const vehicles = React.useMemo(() => vehicleColliderSpecs(), []);
   return (
     <>
       <CuboidCollider args={ground.halfExtents} position={ground.position} />
@@ -334,6 +336,13 @@ const StaticWorldColliders: React.FC = () => {
           key={`bcol-${i}`}
           args={b.halfExtents}
           position={b.position}
+        />
+      ))}
+      {vehicles.map((v, i) => (
+        <CuboidCollider
+          key={`vcol-${i}`}
+          args={v.halfExtents}
+          position={v.position}
         />
       ))}
     </>

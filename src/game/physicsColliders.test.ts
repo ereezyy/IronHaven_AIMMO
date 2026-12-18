@@ -9,8 +9,9 @@ import {
   buildingBlocked,
   lineOfSightBlocked,
   safehouseColliderSpec,
+  vehicleColliderSpecs,
 } from './physicsColliders';
-import { CITY_BUILDINGS, CITY_RADIUS } from './cityLayout';
+import { CITY_BUILDINGS, CITY_RADIUS, CITY_VEHICLES } from './cityLayout';
 import { SAFEHOUSE } from './safehouse';
 import { zoneAt } from './zones';
 
@@ -72,6 +73,9 @@ describe('PLAYER_MOTION', () => {
   it('dodge dash is a fast short burst', () => {
     expect(PLAYER_MOTION.dodgeSpeed).toBeGreaterThan(PLAYER_MOTION.sprintSpeed);
     expect(PLAYER_MOTION.dodgeDuration).toBeGreaterThan(0);
+    expect(PLAYER_MOTION.slideDuration).toBeGreaterThan(
+      PLAYER_MOTION.dodgeDuration
+    );
     expect(PLAYER_MOTION.dodgeCooldown).toBeGreaterThan(
       PLAYER_MOTION.dodgeDuration
     );
@@ -132,6 +136,13 @@ describe('buildingColliderSpecs', () => {
     expect(lineOfSightBlocked(cx - hx - 5, cz, cx + hx + 5, cz)).toBe(true);
     // The spawn plaza (kept clear of buildings) is open.
     expect(lineOfSightBlocked(0, 0, 5, 5)).toBe(false);
+  });
+
+  it('vehicleColliderSpecs blocks movement like the parked cars', () => {
+    const cars = vehicleColliderSpecs();
+    expect(cars).toHaveLength(CITY_VEHICLES.length);
+    const [c] = cars;
+    expect(buildingBlocked(c.position[0], c.position[2])).toBe(true);
   });
 });
 

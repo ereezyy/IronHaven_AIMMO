@@ -2,15 +2,19 @@ import { Box3, Ray, Vector3 } from 'three';
 import {
   buildingColliderSpecs,
   safehouseColliderSpec,
+  vehicleColliderSpecs,
 } from './physicsColliders';
 import type { Weapon } from '../components/WeaponSystem';
 
-const walls = [...buildingColliderSpecs(), safehouseColliderSpec()].map(
-  (spec) =>
-    new Box3().setFromCenterAndSize(
-      new Vector3(...spec.position),
-      new Vector3(...spec.halfExtents).multiplyScalar(2)
-    )
+const walls = [
+  ...buildingColliderSpecs(),
+  safehouseColliderSpec(),
+  ...vehicleColliderSpecs(),
+].map((spec) =>
+  new Box3().setFromCenterAndSize(
+    new Vector3(...spec.position),
+    new Vector3(...spec.halfExtents).multiplyScalar(2)
+  )
 );
 const ray = new Ray();
 const contact = new Vector3();

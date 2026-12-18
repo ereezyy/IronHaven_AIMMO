@@ -3,6 +3,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import {
   CITY_STREET_PROPS,
+  CITY_VEHICLES,
   CityPropKind,
   CityStreetProp,
   propModelUrl,
@@ -12,7 +13,7 @@ import {
 // district so 48 placements don't mean 48 network requests.
 
 const PROP_KINDS = Array.from(
-  new Set(CITY_STREET_PROPS.map((p) => p.kind))
+  new Set([...CITY_STREET_PROPS, ...CITY_VEHICLES].map((p) => p.kind))
 ) as CityPropKind[];
 
 function PropMesh({
@@ -66,7 +67,7 @@ const KindInstances: React.FC<{
 const CityProps: React.FC = () => {
   const byKind = useMemo(() => {
     const map = new Map<CityPropKind, CityStreetProp[]>();
-    for (const p of CITY_STREET_PROPS) {
+    for (const p of [...CITY_STREET_PROPS, ...CITY_VEHICLES]) {
       const list = map.get(p.kind) ?? [];
       list.push(p);
       map.set(p.kind, list);

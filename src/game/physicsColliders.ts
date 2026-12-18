@@ -6,7 +6,7 @@
 // - CITY_BUILDINGS.position is the box CENTER (y = height/2), size is FULL
 //   extents; Rapier cuboids want HALF extents.
 
-import { CITY_BUILDINGS, CITY_RADIUS } from './cityLayout';
+import { CITY_BUILDINGS, CITY_RADIUS, CITY_VEHICLES } from './cityLayout';
 import { SAFEHOUSE } from './safehouse';
 
 export interface CuboidSpec {
@@ -48,6 +48,7 @@ export const PLAYER_MOTION = {
   crouchSpeed: 2,
   dodgeSpeed: 18,
   dodgeDuration: 0.25,
+  slideDuration: 0.45,
   dodgeCooldown: 0.8,
   acceleration: 50,
   jumpForce: 10,
@@ -79,9 +80,30 @@ const buildingAabbs = CITY_BUILDINGS.map((b) => ({
   maxZ: b.position[2] + b.size[2] / 2,
 }));
 
-/** True when a world-space (x, z) point is inside any city building. */
+/** Parked-car collider half-extents (width X, height, length Z). */
+export const VEHICLE_HALF_EXTENTS: [number, number, number] = [0.9, 0.75, 1.5];
+
+/** One fixed cuboid per parked car. */
+export function vehicleColliderSpecs(): CuboidSpec[] {
+  return CITY_VEHICLES.map((v) => ({
+    position: [v.position[0], VEHICLE_HALF_EXTENTS[1], v.position[2]],
+    halfExtents: VEHICLE_HALF_EXTENTS,
+  }));
+}
+
+const solidAabbs = [
+  ...buildingAabbs,
+  ...CITY_VEHICLES.map((v) => ({
+    minX: v.position[0] - VEHICLE_HALF_EXTENTS[0],
+    maxX: v.position[0] + VEHICLE_HALF_EXTENTS[0],
+    minZ: v.position[2] - VEHICLE_HALF_EXTENTS[2],
+    maxZ: v.position[2] + VEHICLE_HALF_EXTENTS[2],
+  })),
+];
+
+/** True when a world-space (x, z) point is inside a building or parked car. */
 export function buildingBlocked(x: number, z: number): boolean {
-  for (const b of buildingAabbs) {
+  for (const b of solidAabbs) {
     if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) return true;
   }
   return false;
@@ -127,14 +149,14 @@ function segmentHitsBox(
   return true;
 }
 
-/** True when the 2D segment (x1,z1)→(x2,z2) passes through any building. */
+/** True when the 2D segment (x1,z1)→(x2,z2) passes through a building/car. */
 export function lineOfSightBlocked(
   x1: number,
   z1: number,
   x2: number,
   z2: number
 ): boolean {
-  for (const b of buildingAabbs) {
+  for (const b of solidAabbs) {
     if (segmentHitsBox(x1, z1, x2, z2, b.minX, b.minZ, b.maxX, b.maxZ))
       return true;
   }
