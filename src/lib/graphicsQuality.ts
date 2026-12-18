@@ -47,7 +47,7 @@ const SETTINGS: Record<GfxTier, GfxSettings> = {
     smaa: true,
     normalPass: true,
   },
-  // Default: neon look without the SSAO/normal-pass tax that triggers TDR.
+  // Neon look without the SSAO/normal-pass tax that triggers TDR.
   balanced: {
     tier: 'balanced',
     dpr: [1, 1.25],
@@ -99,14 +99,14 @@ function isTier(v: unknown): v is GfxTier {
 }
 
 export function readGfxTier(): GfxTier {
-  if (typeof localStorage === 'undefined') return 'balanced';
+  if (typeof localStorage === 'undefined') return 'performance';
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (isTier(raw)) return raw;
   } catch {
     // ignore
   }
-  return 'balanced';
+  return 'performance';
 }
 
 export function writeGfxTier(tier: GfxTier): void {

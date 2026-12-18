@@ -82,6 +82,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   const grounded = useRef(true);
   const desired = useRef(new THREE.Vector3());
   const outPos = useRef(new THREE.Vector3(0, PLAYER_CAPSULE.centerY, 0));
+  const inputRef = useRef(new THREE.Vector3());
+  const upAxis = useRef(new THREE.Vector3(0, 1, 0));
 
   const [stamina, setStamina] = useState(100);
 
@@ -261,7 +263,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     const jumpForce = PLAYER_MOTION.jumpForce;
     const gravity = PLAYER_MOTION.gravity;
 
-    const inputVector = new THREE.Vector3(0, 0, 0);
+    const inputVector = inputRef.current.set(0, 0, 0);
 
     if (forward) inputVector.z -= 1;
     if (backward) inputVector.z += 1;
@@ -272,7 +274,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     if (inputVector.length() > 0) {
       inputVector.normalize();
-      inputVector.applyAxisAngle(new THREE.Vector3(0, 1, 0), mouseX.current);
+      inputVector.applyAxisAngle(upAxis.current, mouseX.current);
     }
 
     const newVelocity = velocity.current;

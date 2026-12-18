@@ -22,12 +22,15 @@ describe('graphicsQuality', () => {
     if (hasStorage) localStorage.removeItem(KEY);
   });
 
-  it('defaults to balanced with no SSAO', () => {
+  it('defaults to performance (light post, no SMAA)', () => {
     const s = getGfxSettings(readGfxTier());
-    expect(s.tier).toBe('balanced');
+    expect(s.tier).toBe('performance');
     expect(s.ssao).toBe(false);
     expect(s.normalPass).toBe(false);
+    expect(s.smaa).toBe(false);
+    expect(s.noise).toBe(false);
     expect(s.bloom).toBe(true);
+    expect(s.dpr).toEqual([1, 1]);
   });
 
   it('degrades toward safe and persists', () => {
