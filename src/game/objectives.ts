@@ -10,6 +10,8 @@ export interface ObjectiveSnapshot {
   reputation: number;
   hasWeapon: boolean;
   combatSkill: number;
+  wanted: number;
+  factionJoined: boolean;
 }
 
 export interface StreetObjective {
@@ -65,6 +67,20 @@ export function buildStreetObjectives(s: ObjectiveSnapshot): StreetObjective[] {
       label: `Make a name (rep ${Math.min(s.reputation, 40)}/40)`,
       done: s.reputation >= 40,
       reward: 250,
+    },
+    {
+      id: 'pursuit',
+      label: `Survive a manhunt (wanted ${Math.min(s.wanted, 3)}/3)`,
+      done: s.wanted >= 3,
+      reward: 150,
+    },
+    {
+      id: 'faction',
+      label: s.factionJoined
+        ? 'Pick a side — faction joined'
+        : 'Pick a side (join a faction)',
+      done: s.factionJoined,
+      reward: 150,
     },
   ];
 }

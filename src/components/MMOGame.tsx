@@ -1412,6 +1412,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       reputation: s.playerStats.reputation,
       hasWeapon,
       combatSkill: s.playerStats.skills.combat,
+      wanted: s.playerStats.wanted,
+      factionJoined: s.factionId !== 'null',
     });
     const newlyDone = newlyCompletedObjectives(
       street,
@@ -2208,6 +2210,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               gameStore.currentWeaponId !== STARTER_WEAPON_ID ||
               gameStore.inventory.length > 0,
             combatSkill: gameStore.playerStats.skills.combat,
+            wanted: gameStore.playerStats.wanted,
+            factionJoined: gameStore.factionId !== 'null',
           }),
           ...(aiContract
             ? [
@@ -2435,6 +2439,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               gameStore.currentWeaponId !== STARTER_WEAPON_ID ||
               gameStore.inventory.length > 0,
             combatSkill: gameStore.playerStats.skills.combat,
+            wanted: gameStore.playerStats.wanted,
+            factionJoined: gameStore.factionId !== 'null',
           }),
           ...(aiContract
             ? [

@@ -16,6 +16,8 @@ const snap = (over: Partial<ObjectiveSnapshot> = {}): ObjectiveSnapshot => ({
   reputation: 0,
   hasWeapon: false,
   combatSkill: 10,
+  wanted: 0,
+  factionJoined: false,
   ...over,
 });
 
@@ -48,6 +50,16 @@ describe('buildStreetObjectives', () => {
     const list = buildStreetObjectives(snap({ kills: 99, money: 99999 }));
     expect(list.find((o) => o.id === 'kill')?.label).toContain('1/1');
     expect(list.find((o) => o.id === 'cash')?.label).toContain('2500/2500');
+  });
+
+  it('tracks the police-manhunt and faction steps', () => {
+    const open = buildStreetObjectives(snap());
+    expect(open.find((o) => o.id === 'pursuit')?.done).toBe(false);
+    expect(open.find((o) => o.id === 'faction')?.done).toBe(false);
+
+    const done = buildStreetObjectives(snap({ wanted: 3, factionJoined: true }));
+    expect(done.find((o) => o.id === 'pursuit')?.done).toBe(true);
+    expect(done.find((o) => o.id === 'faction')?.done).toBe(true);
   });
 });
 
