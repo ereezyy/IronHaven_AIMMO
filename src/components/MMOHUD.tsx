@@ -14,6 +14,7 @@ export interface HudObjective {
 }
 
 interface MMOHUDProps {
+  compact?: boolean;
   health: number;
   stamina: number;
   mana: number;
@@ -205,6 +206,7 @@ const Icon: React.FC<{ name: string; size?: number; className?: string }> = ({
 );
 
 const MMOHUD: React.FC<MMOHUDProps> = ({
+  compact,
   health,
   stamina,
   mana: _mana,
@@ -234,9 +236,12 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
   useEffect(() => {
     if (!staminaRef) return;
     let raf = 0;
+    let last = -1;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const v = Math.max(0, Math.min(100, staminaRef.current));
+      if (last === v) return;
+      last = v;
       if (staminaBarRef.current) {
         staminaBarRef.current.style.width = `${v}%`;
       }
@@ -320,7 +325,9 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
 
   return (
     <div className="font-mono">
-      <div className="absolute top-4 left-4 space-y-2">
+      <div
+        className={`absolute top-4 left-4 space-y-2 ${compact ? 'origin-top-left scale-75 pointer-events-none' : ''}`}
+      >
         <div className={`${PANEL} p-4 min-w-[300px]`}>
           <div className="flex items-baseline justify-between mb-4">
             <span className="text-[13px] tracking-[0.2em] uppercase text-neutral-200">
@@ -376,44 +383,48 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
           </div>
         </div>
 
-        <div className={`${PANEL} p-3`}>
-          <div className={`${LABEL} mb-2`}>street</div>
-          <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-[11px] text-neutral-300">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-neutral-500">
-                <Icon name="cash" size={11} />
-                CASH
-              </span>
-              <span style={{ color: '#b0863a' }}>${money}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-neutral-500">
-                <Icon name="rep" size={11} />
-                REP
-              </span>
-              <span>{reputation}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-neutral-500">
-                <Icon name="kills" size={11} />
-                KILLS
-              </span>
-              <span>{kills}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-neutral-500">
-                <Icon name="wanted" size={11} />
-                WANTED
-              </span>
-              <span style={{ color: wanted > 0 ? '#c03a30' : '#5a5d62' }}>
-                {'\u2605'.repeat(wanted) || '—'}
-              </span>
+        {!compact && (
+          <div className={`${PANEL} p-3`}>
+            <div className={`${LABEL} mb-2`}>street</div>
+            <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-[11px] text-neutral-300">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-neutral-500">
+                  <Icon name="cash" size={11} />
+                  CASH
+                </span>
+                <span style={{ color: '#b0863a' }}>${money}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-neutral-500">
+                  <Icon name="rep" size={11} />
+                  REP
+                </span>
+                <span>{reputation}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-neutral-500">
+                  <Icon name="kills" size={11} />
+                  KILLS
+                </span>
+                <span>{kills}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-neutral-500">
+                  <Icon name="wanted" size={11} />
+                  WANTED
+                </span>
+                <span style={{ color: wanted > 0 ? '#c03a30' : '#5a5d62' }}>
+                  {'\u2605'.repeat(wanted) || '—'}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
-      <div className="absolute top-4 right-4">
+      <div
+        className={`absolute top-4 right-4 ${compact ? 'origin-top-right scale-75 pointer-events-none' : ''}`}
+      >
         <AudioToggle />
         <div className={`${PANEL} p-4`}>
           <div className={`${LABEL} mb-3`}>district map</div>
@@ -427,16 +438,18 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
       </div>
 
       {/* Contracts sit above ability hotbar + chat; leave bottom-center clear. */}
-      <div className="absolute bottom-24 right-4 max-w-[280px] z-[20]">
-        <div className={`${PANEL} p-3`}>
-          <div className={`${LABEL} mb-2`}>street contracts · l for log</div>
-          <div className="space-y-2 text-[11px] text-neutral-300">
-            {streetObjectives.slice(0, 4).map((o) => (
-              <Objective key={o.id} label={o.label} done={o.done} />
-            ))}
+      {!compact && (
+        <div className="absolute bottom-24 right-4 max-w-[280px] z-[20]">
+          <div className={`${PANEL} p-3`}>
+            <div className={`${LABEL} mb-2`}>street contracts · l for log</div>
+            <div className="space-y-2 text-[11px] text-neutral-300">
+              {streetObjectives.slice(0, 4).map((o) => (
+                <Objective key={o.id} label={o.label} done={o.done} />
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

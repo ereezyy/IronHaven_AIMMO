@@ -8,14 +8,13 @@ import {
   tickBoss,
   damageBoss,
   bossPosition,
-  type BossRuntime,
   type BossEvent,
 } from '../game/bosses';
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
 import { useGameStore } from '../store/gameState';
 import { gameAudio } from '../lib/gameAudio';
 
-export type BossAttackFn = (damage: number, range: number) => boolean;
+export type BossAttackFn = import('../game/ballistics').Attack;
 
 interface BossLayerProps {
   playerPosRef: React.MutableRefObject<THREE.Vector3>;
@@ -81,35 +80,28 @@ const BossLayer: React.FC<BossLayerProps> = ({
   });
 
   React.useEffect(() => {
-    bossAttackApi.current = (damage, range) => {
-      const p = playerPosRef.current;
-      let hit = false;
-      const now = Date.now();
-      const events: BossEvent[] = [];
+    bossAttackApi.current = (damage, shot) => {
       for (const b of bosses) {
         if (b.mood === 'dead') continue;
         const pos = bossPosition(b);
-        const dx = pos.x - p.x;
-        const dz = pos.z - p.z;
-        if (dx * dx + dz * dz <= range * range * 1.3) {
-          damageBoss(b, damage, now, events);
-          hit = true;
-        }
+        shot.offer(pos.x, 1.4, pos.z, 1.25, () => {
+          const events: BossEvent[] = [];
+          damageBoss(b, damage, Date.now(), events);
+          for (const e of events) {
+            if (e.kind === 'boss_kill') {
+              const s = useGameStore.getState();
+              if (e.loot) s.applyBossLoot(e.loot);
+              else
+                s.updateStats({
+                  money: s.playerStats.money + (e.money || 0),
+                  reputation: s.playerStats.reputation + (e.rep || 0),
+                });
+              registerBossKill();
+              gameAudio.play('kill', 0.55);
+            }
+          }
+        });
       }
-      for (const e of events) {
-        if (e.kind === 'boss_kill') {
-          const s = useGameStore.getState();
-          if (e.loot) s.applyBossLoot(e.loot);
-          else
-            s.updateStats({
-              money: s.playerStats.money + (e.money || 0),
-              reputation: s.playerStats.reputation + (e.rep || 0),
-            });
-          registerBossKill();
-          gameAudio.play('kill', 0.55);
-        }
-      }
-      return hit;
     };
     return () => {
       bossAttackApi.current = null;

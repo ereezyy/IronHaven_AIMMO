@@ -55,8 +55,8 @@ export const GUIDED_TIPS: GuidedTip[] = [
     step: 4,
     chapter: 'the grind',
     title: 'Scavenge scrap',
-    body: 'Find a glowing harvest node on the street. Press R to pull scrap and circuits for crafting.',
-    keyHint: 'r',
+    body: 'Find a glowing harvest node on the street. Press V to pull scrap and circuits for crafting.',
+    keyHint: 'v',
   },
   {
     id: 'job',

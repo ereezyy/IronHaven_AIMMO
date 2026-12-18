@@ -12,11 +12,10 @@ import {
   npcColor,
   tickNpc,
   TALK_RANGE,
-  MELEE_RANGE,
 } from '../game/npc';
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
 
-export type AttackFn = (damage: number, range?: number) => void;
+export type AttackFn = import('../game/ballistics').Attack;
 
 export interface NpcBlip {
   x: number;
@@ -148,30 +147,18 @@ const NPCManager: React.FC<NPCManagerProps> = ({
   };
 
   useEffect(() => {
-    attackApi.current = (damage: number, range?: number) => {
-      const p = playerPosRef.current;
-      const reach = range && range > 0 ? range : MELEE_RANGE;
-      let target: Npc | null = null;
-      // Slight grace beyond weapon range so hits feel fair at the edge.
-      let bestSq = reach * reach * 1.15;
-      for (const npc of npcs) {
-        if (npc.mood === 'dead') continue;
-        const dx = npc.x - p.x;
-        const dz = npc.z - p.z;
-        const d = dx * dx + dz * dz;
-        if (d < bestSq) {
-          bestSq = d;
-          target = npc;
-        }
-      }
-      if (target) {
-        const events: NpcEvent[] = [];
-        damageNpc(target, damage, events);
-        const killed = events.some((e) => e.kind === 'kill');
-        // Kill → big, fast eruption; hit → small splatter.
-        if (killed) spawnBurst(target.x, 1.1, target.z, 34, 1.7);
-        else spawnBurst(target.x, 1.1, target.z, 14, 1);
-        applyEvents(events);
+    attackApi.current = (damage, shot) => {
+      for (const target of npcs) {
+        if (target.mood === 'dead') continue;
+        shot.offer(target.x, 1.15, target.z, 0.62, () => {
+          const events: NpcEvent[] = [];
+          damageNpc(target, damage, events);
+          const killed = events.some((e) => e.kind === 'kill');
+          // Kill → big, fast eruption; hit → small splatter.
+          if (killed) spawnBurst(target.x, 1.1, target.z, 34, 1.7);
+          else spawnBurst(target.x, 1.1, target.z, 14, 1);
+          applyEvents(events);
+        });
       }
     };
     return () => {

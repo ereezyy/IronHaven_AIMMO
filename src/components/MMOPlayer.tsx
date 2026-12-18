@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useKeyboardControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -8,7 +8,6 @@ import {
   useRapier,
   type RapierRigidBody,
 } from '@react-three/rapier';
-import type { KinematicCharacterController } from '@dimforge/rapier3d-compat';
 import CharacterModel from './CharacterModel';
 import { gameAudio } from '../lib/gameAudio';
 import { useGameStore } from '../store/gameState';
@@ -17,12 +16,14 @@ import {
   CHARACTER_CONTROLLER,
   PLAYER_MOTION,
 } from '../game/physicsColliders';
+import { approachSpeed, runSpeed } from '../game/runner';
 import { readMouseSensitivity } from '../game/mouseSettings';
 import type { GearLevel, ArchetypeId } from '../game/character';
 import type { AvatarParts } from '../game/avatarParts';
 
 interface MMOPlayerProps {
   playerId: string;
+  pitchRef: React.MutableRefObject<number>;
   onUpdate: (position: THREE.Vector3, rotation: number) => void;
   flashApi?: React.MutableRefObject<(() => void) | null>;
   /** Pulse the fire-aim pose (weapon raises off the hip). */
@@ -49,7 +50,7 @@ interface MMOPlayerProps {
 }
 
 const MMOPlayer: React.FC<MMOPlayerProps> = ({
-  playerId,
+  pitchRef,
   onUpdate,
   flashApi,
   fireApi,
@@ -70,7 +71,9 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   const { gl } = useThree();
   const { world } = useRapier();
   const bodyRef = useRef<RapierRigidBody>(null);
-  const controllerRef = useRef<KinematicCharacterController | null>(null);
+  const controllerRef = useRef<ReturnType<
+    typeof world.createCharacterController
+  > | null>(null);
   const visualRef = useRef<THREE.Group>(null);
   const flash = useRef(0);
   const fire = useRef(0);
@@ -78,7 +81,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
   // Per-frame mutable physics state — refs, not React state, so the hot
   // loop never re-renders. Rapier's kinematic controller owns collision;
-  // we own acceleration/friction/gravity so the game feel is unchanged.
+  // we own acceleration, braking and gravity.
   const velocity = useRef(new THREE.Vector3(0, 0, 0));
   const grounded = useRef(true);
   const desired = useRef(new THREE.Vector3());
@@ -86,7 +89,26 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   const inputRef = useRef(new THREE.Vector3());
   const upAxis = useRef(new THREE.Vector3(0, 1, 0));
 
-  const [stamina, setStamina] = useState(100);
+  const energy = useRef(100);
+  const queuedJump = useRef(false);
+  const padHeld = useRef(false);
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (
+        e.code !== 'Space' ||
+        e.repeat ||
+        drivingRef?.current ||
+        deadRef?.current ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest('input,textarea,button,[contenteditable]'))
+      )
+        return;
+      e.preventDefault();
+      if (grounded.current) queuedJump.current = true;
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, [drivingRef, deadRef]);
 
   const [, get] = useKeyboardControls();
 
@@ -143,8 +165,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
         const s = readMouseSensitivity();
         mouseX.current -= e.movementX * 0.002 * s;
         mouseY.current = Math.max(
-          -Math.PI / 2,
-          Math.min(Math.PI / 2, mouseY.current - e.movementY * 0.002 * s)
+          -0.75,
+          Math.min(0.38, mouseY.current - e.movementY * 0.002 * s)
         );
       }
     };
@@ -179,7 +201,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     };
   }, [gl]);
 
-  useFrame((state, delta) => {
+  useFrame((_, elapsed) => {
+    const delta = Math.min(elapsed, 0.25);
     const body = bodyRef.current;
     const controller = controllerRef.current;
     if (!body || !controller) return;
@@ -215,7 +238,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       }
     }
 
-    const { forward, backward, left, right, jump, sprint } = get();
+    const { forward, backward, left, right, sprint } = get();
 
     // Soft gamepad support (first connected pad).
     let padFwd = 0;
@@ -235,8 +258,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
         const ry = Math.abs(gp.axes[3]) > dead ? gp.axes[3] : 0;
         padRight = lx;
         padFwd = -ly;
-        lookDx = -rx * 0.04;
-        lookDy = -ry * 0.03;
+        lookDx = -rx * 2.4 * delta;
+        lookDy = -ry * 1.8 * delta;
         padJump = gp.buttons[0]?.pressed || false;
         padSprint =
           gp.buttons[6]?.pressed ||
@@ -250,18 +273,12 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     if (lookDx || lookDy) {
       mouseX.current += lookDx;
-      mouseY.current = Math.max(
-        -Math.PI / 2,
-        Math.min(Math.PI / 2, mouseY.current + lookDy)
-      );
+      mouseY.current = Math.max(-0.75, Math.min(0.38, mouseY.current + lookDy));
     }
 
-    const moveSpeed =
-      (sprint || padSprint) && stamina > 0
-        ? PLAYER_MOTION.sprintSpeed
-        : PLAYER_MOTION.walkSpeed;
-    const acceleration = PLAYER_MOTION.acceleration;
-    const friction = PLAYER_MOTION.friction;
+    pitchRef.current = mouseY.current;
+    const stamina = energy.current;
+    const moveSpeed = runSpeed(sprint || padSprint, stamina);
     const jumpForce = PLAYER_MOTION.jumpForce;
     const gravity = PLAYER_MOTION.gravity;
 
@@ -281,23 +298,19 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     const newVelocity = velocity.current;
 
-    newVelocity.x += inputVector.x * acceleration * delta;
-    newVelocity.z += inputVector.z * acceleration * delta;
-
-    newVelocity.x *= Math.max(0, 1 - friction * delta);
-    newVelocity.z *= Math.max(0, 1 - friction * delta);
-
-    const horizontalSpeedSq =
-      newVelocity.x * newVelocity.x + newVelocity.z * newVelocity.z;
-    if (horizontalSpeedSq > moveSpeed * moveSpeed) {
-      const horizontalSpeed = Math.sqrt(horizontalSpeedSq);
-      const scale = moveSpeed / horizontalSpeed;
-      newVelocity.x *= scale;
-      newVelocity.z *= scale;
-    }
+    newVelocity.x = approachSpeed(
+      newVelocity.x,
+      inputVector.x * moveSpeed,
+      delta
+    );
+    newVelocity.z = approachSpeed(
+      newVelocity.z,
+      inputVector.z * moveSpeed,
+      delta
+    );
 
     let nextStamina = stamina;
-    const drainMod = useGameStore.getState().getModifiers().staminaDrain;
+
     const moving =
       forward ||
       backward ||
@@ -305,7 +318,9 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       right ||
       Math.abs(padFwd) > 0.05 ||
       Math.abs(padRight) > 0.05;
-    if ((sprint || padSprint) && moving && stamina > 0) {
+    if ((sprint || padSprint) && moving) {
+      const drainMod =
+        stamina > 0 ? useGameStore.getState().getModifiers().staminaDrain : 1;
       nextStamina = Math.max(
         0,
         stamina - PLAYER_MOTION.staminaDrainPerSecond * drainMod * delta
@@ -316,10 +331,14 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
         stamina + PLAYER_MOTION.staminaRecoverPerSecond * delta
       );
     }
-    if (nextStamina !== stamina) setStamina(nextStamina);
+    energy.current = nextStamina;
     if (staminaRef) staminaRef.current = nextStamina;
 
-    if ((jump || padJump) && grounded.current) {
+    const jump = queuedJump.current || (padJump && !padHeld.current);
+    queuedJump.current = false;
+    padHeld.current = padJump;
+    if (jump && grounded.current) {
+      gameAudio.play('jump', 0.25);
       newVelocity.y = jumpForce;
       grounded.current = false;
     } else if (grounded.current) {
@@ -327,16 +346,17 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       // snap-to-ground / autostep engage on step descent instead of
       // micro-hops (grounded frames zero to -1, not 0 — see below).
       newVelocity.y = PLAYER_MOTION.groundedBias;
-    } else {
-      newVelocity.y += gravity * delta;
     }
+    const vertical =
+      newVelocity.y + (grounded.current ? 0 : (gravity * delta) / 2);
+    if (!grounded.current) newVelocity.y += gravity * delta;
 
     // Ask Rapier's kinematic controller how far the capsule can actually
     // move: it slides along walls, climbs steps, respects slopes and snaps
     // to the ground, using the fixed cuboids from StaticWorldColliders.
     if (body.numColliders() === 0) return;
     desired.current
-      .set(newVelocity.x, newVelocity.y, newVelocity.z)
+      .set(newVelocity.x, vertical, newVelocity.z)
       .multiplyScalar(delta);
     controller.computeColliderMovement(body.collider(0), desired.current);
     const move = controller.computedMovement();
@@ -421,13 +441,6 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
             deadRef={deadRef}
           />
         </group>
-
-        {stamina < 100 && (
-          <mesh position={[0, 2.5, 0]}>
-            <planeGeometry args={[1, 0.1]} />
-            <meshBasicMaterial color="#c03a30" transparent opacity={0.7} />
-          </mesh>
-        )}
 
         <pointLight
           position={[0, 1, 0]}

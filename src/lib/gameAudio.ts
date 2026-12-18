@@ -3,6 +3,9 @@
 // city bed. Call unlock() after the first user gesture.
 
 type SoundName =
+  | 'jump'
+  | 'shot'
+  | 'reload'
   | 'hit'
   | 'kill'
   | 'ui'
@@ -86,6 +89,18 @@ class GameAudio {
     out.connect(this.master);
 
     switch (name) {
+      case 'jump':
+        this.noiseBurst(out, now, 0.12, 0.3);
+        this.tone(out, now, 135, 0.09, 'sine', 0.28);
+        break;
+      case 'shot':
+        this.noiseBurst(out, now, 0.13, 0.75);
+        this.tone(out, now, 78, 0.16, 'triangle', 0.65);
+        break;
+      case 'reload':
+        this.noiseBurst(out, now, 0.05, 0.32);
+        this.noiseBurst(out, now + 0.22, 0.06, 0.48);
+        break;
       case 'hit':
         this.noiseBurst(out, now, 0.08, 0.45);
         this.tone(out, now, 180, 0.06, 'square', 0.2);

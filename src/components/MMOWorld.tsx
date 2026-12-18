@@ -28,7 +28,7 @@ function prepMaps(maps: THREE.Texture[], repeat: number) {
 
 // Textured asphalt ground using CC0 Poly Haven maps served from /public.
 // Split out so its useTexture suspense is scoped to the ground only.
-const Ground: React.FC = () => {
+const Ground: React.FC<{ light: boolean }> = ({ light }) => {
   const [map, normalMap, roughnessMap] = useTexture([
     '/textures/ground/asphalt_diff_1k.jpg',
     '/textures/ground/asphalt_nor_1k.jpg',
@@ -45,23 +45,27 @@ const Ground: React.FC = () => {
       {/* Rain-slick asphalt: real-time planar reflections make the neon
           signs and street lamps mirror in the street — the single biggest
           "modern game" realism cue for a night city. */}
-      <MeshReflectorMaterial
-        map={map}
-        normalMap={normalMap}
-        roughnessMap={roughnessMap}
-        color="#565b66"
-        metalness={0.4}
-        roughness={1}
-        mirror={0.45}
-        resolution={512}
-        blur={[300, 100]}
-        mixBlur={1}
-        mixStrength={4.5}
-        depthScale={1.1}
-        minDepthThreshold={0.4}
-        maxDepthThreshold={1.4}
-        depthToBlurRatioBias={0.3}
-      />
+      {light ? (
+        <meshStandardMaterial map={map} color="#797e89" roughness={0.82} />
+      ) : (
+        <MeshReflectorMaterial
+          map={map}
+          normalMap={normalMap}
+          roughnessMap={roughnessMap}
+          color="#565b66"
+          metalness={0.4}
+          roughness={1}
+          mirror={0.45}
+          resolution={512}
+          blur={[300, 100]}
+          mixBlur={1}
+          mixStrength={4.5}
+          depthScale={1.1}
+          minDepthThreshold={0.4}
+          maxDepthThreshold={1.4}
+          depthToBlurRatioBias={0.3}
+        />
+      )}
     </mesh>
   );
 };
@@ -130,14 +134,14 @@ const BuildingSkins: React.FC<{
 const metalnessFor = (skin: BuildingSkin) =>
   skin === 'metal' || skin === 'corrugated' ? 0.75 : 0.15;
 
-const MMOWorld: React.FC = () => {
+const MMOWorld: React.FC<{ light?: boolean }> = ({ light = false }) => {
   const buildings = CITY_BUILDINGS;
   const trees = CITY_TREES;
   const streetLights = CITY_STREET_LIGHTS;
 
   return (
     <group>
-      <Ground />
+      <Ground light={light} />
 
       <BuildingSkins>
         {(skins) =>
@@ -218,12 +222,14 @@ const MMOWorld: React.FC = () => {
                       emissiveIntensity={2.6}
                       toneMapped={false}
                     />
-                    <pointLight
-                      position={[0, 0, 1]}
-                      color={building.neonColor}
-                      intensity={1.1}
-                      distance={14}
-                    />
+                    {!light && (
+                      <pointLight
+                        position={[0, 0, 1]}
+                        color={building.neonColor}
+                        intensity={1.1}
+                        distance={14}
+                      />
+                    )}
                   </mesh>
                 )}
               </group>
@@ -273,16 +279,18 @@ const MMOWorld: React.FC = () => {
           {/* No castShadow: every shadow-casting light adds a shadow map to
               every shader; 20 of these blew past MAX_TEXTURE_IMAGE_UNITS(16)
               and crashed the WebGL context. The sun handles scene shadows. */}
-          <pointLight
-            position={[0, 6, 0]}
-            color="#caa066"
-            intensity={1.4}
-            distance={16}
-          />
+          {!light && (
+            <pointLight
+              position={[0, 6, 0]}
+              color="#caa066"
+              intensity={1.4}
+              distance={16}
+            />
+          )}
         </group>
       ))}
     </group>
   );
 };
 
-export default MMOWorld;
+export default React.memo(MMOWorld);

@@ -7,15 +7,13 @@ import {
   tickPrey,
   damagePrey,
   PREY,
-  HUNT_MELEE_RANGE,
-  type PreyRuntime,
   type PreyEvent,
 } from '../game/hunting';
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
 import { useGameStore } from '../store/gameState';
 import { gameAudio } from '../lib/gameAudio';
 
-export type HuntAttackFn = (damage: number, range?: number) => boolean;
+export type HuntAttackFn = import('../game/ballistics').Attack;
 
 interface HuntLayerProps {
   playerPosRef: React.MutableRefObject<THREE.Vector3>;
@@ -75,38 +73,25 @@ const HuntLayer: React.FC<HuntLayerProps> = ({
   });
 
   React.useEffect(() => {
-    huntAttackApi.current = (damage, range) => {
-      const reach = range && range > 0 ? range : HUNT_MELEE_RANGE;
-      const p = playerPosRef.current;
-      let hit = false;
-      const now = Date.now();
-      const events: PreyEvent[] = [];
-      let best: PreyRuntime | null = null;
-      let bestSq = reach * reach * 1.2;
-      for (const prey of herd) {
-        if (prey.mood === 'dead') continue;
-        const dx = prey.x - p.x;
-        const dz = prey.z - p.z;
-        const d = dx * dx + dz * dz;
-        if (d < bestSq) {
-          bestSq = d;
-          best = prey;
-        }
-      }
-      if (best) {
-        damagePrey(best, damage, now, events);
-        hit = true;
-        for (const e of events) {
-          if (e.kind === 'prey_kill') {
-            const s = useGameStore.getState();
-            s.updateStats({ money: s.playerStats.money + (e.money || 0) });
-            s.gainXp('hunt', e.xp);
-            registerHuntKill();
-            gameAudio.play('kill', 0.4);
+    huntAttackApi.current = (damage, shot) => {
+      for (const best of herd) {
+        if (best.mood === 'dead') continue;
+        shot.offer(best.x, 0.85, best.z, 0.68, () => {
+          const events: PreyEvent[] = [];
+          const now = Date.now();
+          damagePrey(best, damage, now, events);
+
+          for (const e of events) {
+            if (e.kind === 'prey_kill') {
+              const s = useGameStore.getState();
+              s.updateStats({ money: s.playerStats.money + (e.money || 0) });
+              s.gainXp('hunt', e.xp);
+              registerHuntKill();
+              gameAudio.play('kill', 0.4);
+            }
           }
-        }
+        });
       }
-      return hit;
     };
     return () => {
       huntAttackApi.current = null;
