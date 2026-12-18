@@ -47,7 +47,7 @@ export const PLAYER_MOTION = {
   sprintSpeed: 8.4,
   acceleration: 50,
   friction: 5,
-  jumpForce: 8.5,
+  jumpForce: 10,
   gravity: -25,
   groundedBias: -1.25,
   gamepadDeadzone: 0.18,

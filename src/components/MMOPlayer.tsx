@@ -322,6 +322,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     if ((jump || padJump) && grounded.current) {
       newVelocity.y = jumpForce;
       grounded.current = false;
+      gameAudio.play('jump', 0.22);
     } else if (grounded.current) {
       // Small downward bias keeps the controller pressed to the ground so
       // snap-to-ground / autostep engage on step descent instead of

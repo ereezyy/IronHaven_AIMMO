@@ -10,7 +10,8 @@ type SoundName =
   | 'market'
   | 'death'
   | 'siren'
-  | 'stinger';
+  | 'stinger'
+  | 'jump';
 
 export type VoiceTone = 'system' | 'director' | 'street' | 'hostile' | 'warm';
 
@@ -118,6 +119,10 @@ class GameAudio {
         this.tone(out, now, 220, 0.12, 'sine', 0.14);
         this.tone(out, now + 0.08, 330, 0.18, 'triangle', 0.1);
         this.tone(out, now + 0.16, 440, 0.22, 'sine', 0.08);
+        break;
+      case 'jump':
+        this.noiseBurst(out, now, 0.09, 0.16);
+        this.tone(out, now, 150, 0.09, 'sine', 0.1);
         break;
     }
 
