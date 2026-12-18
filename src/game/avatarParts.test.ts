@@ -5,6 +5,8 @@ import {
   isAvatarSlot,
   partsForSlot,
   sanitizeAvatarParts,
+  defaultWeaponPart,
+  ensureWeaponPart,
   type AvatarPartRegistry,
 } from './avatarParts';
 import { ARCHETYPES } from './character';
@@ -129,5 +131,32 @@ describe('partsForSlot', () => {
   it('returns all slot entries when no archetype is given', () => {
     const all = partsForSlot('weapon');
     expect(all.length).toBe(5);
+  });
+});
+
+describe('defaultWeaponPart', () => {
+  it('returns a part legal for each archetype', () => {
+    for (const a of ARCHETYPES) {
+      const part = defaultWeaponPart(a.id);
+      const legal = partsForSlot('weapon', a.id).map((p) => p.id);
+      expect(legal).toContain(part);
+    }
+  });
+});
+
+describe('ensureWeaponPart', () => {
+  it('re-defaults a dropped weapon on archetype change', () => {
+    const parts = ensureWeaponPart({ weapon: 'weapon_blaster_h' }, 'enforcer');
+    expect(parts.weapon).toBe('weapon_blaster_d');
+  });
+
+  it('keeps an already-legal weapon', () => {
+    const parts = ensureWeaponPart({ weapon: 'weapon_blaster_d' }, 'enforcer');
+    expect(parts.weapon).toBe('weapon_blaster_d');
+  });
+
+  it('adds a weapon to an empty loadout', () => {
+    const parts = ensureWeaponPart({}, 'fixer');
+    expect(parts.weapon).toBe('weapon_blaster_p');
   });
 });

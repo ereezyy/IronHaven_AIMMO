@@ -47,8 +47,8 @@ describe('character build', () => {
     expect(GEAR_LEVELS).toContain(a.gear);
   });
 
-  it('starts with no parts equipped', () => {
-    expect(defaultBuild('Z').parts).toEqual({});
+  it('starts with a weapon equipped', () => {
+    expect(defaultBuild('Z').parts.weapon).toBe('weapon_blaster_h');
   });
 });
 
@@ -74,8 +74,8 @@ describe('loadBuild appearance backfill', () => {
     expect(loaded!.appearance.accent2).toBe(DEFAULT_APPEARANCE.accent2);
     expect(loaded!.appearance.skinTone).toBe(DEFAULT_APPEARANCE.skinTone);
     expect(loaded!.appearance.gear).toBe('none');
-    // Legacy saves predate parts entirely — backfilled to empty.
-    expect(loaded!.parts).toEqual({});
+    // Legacy saves predate parts entirely — backfilled with a default weapon.
+    expect(loaded!.parts.weapon).toBe('weapon_blaster_h');
 
     vi.unstubAllGlobals();
   });
@@ -97,7 +97,11 @@ describe('loadBuild appearance backfill', () => {
 
     const loaded = loadBuild();
     expect(loaded).not.toBeNull();
-    expect(loaded!.parts).toEqual({ back: 'back_field_crate' });
+    // Heavy Blaster is enforcer-only (dropped); runner re-defaults to compact.
+    expect(loaded!.parts).toEqual({
+      weapon: 'weapon_blaster_h',
+      back: 'back_field_crate',
+    });
 
     vi.unstubAllGlobals();
   });

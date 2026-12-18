@@ -186,3 +186,26 @@ export function partsForSlot(
         def.archetypes.includes(archetype))
   );
 }
+
+/** Canonical visible weapon part per archetype (fresh builds spawn armed). */
+const DEFAULT_WEAPON_BY_ARCHETYPE: Record<ArchetypeId, string> = {
+  runner: 'weapon_blaster_h',
+  enforcer: 'weapon_blaster_d',
+  ghost: 'weapon_blaster_e',
+  fixer: 'weapon_blaster_p',
+};
+
+/** The default visible weapon for a fresh build of the given archetype. */
+export function defaultWeaponPart(archetype: ArchetypeId): string {
+  return DEFAULT_WEAPON_BY_ARCHETYPE[archetype] ?? 'weapon_blaster_a';
+}
+
+/** Sanitize parts for an archetype and guarantee a legal visible weapon. */
+export function ensureWeaponPart(
+  parts: AvatarParts,
+  archetype: ArchetypeId
+): AvatarParts {
+  const out = sanitizeAvatarParts(parts, AVATAR_PART_REGISTRY, archetype);
+  if (!out.weapon) out.weapon = defaultWeaponPart(archetype);
+  return out;
+}

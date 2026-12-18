@@ -3,6 +3,8 @@
 import {
   AVATAR_PART_REGISTRY,
   sanitizeAvatarParts,
+  defaultWeaponPart,
+  ensureWeaponPart,
   type AvatarParts,
 } from './avatarParts';
 
@@ -141,7 +143,7 @@ export function defaultBuild(callsign = 'Runner'): CharacterBuild {
     archetype: a.id,
     appearance: { ...DEFAULT_APPEARANCE, tint: a.defaultTint },
     bonuses: { combat: 0, stealth: 0, driving: 0, intimidation: 0 },
-    parts: {},
+    parts: { weapon: defaultWeaponPart(a.id) },
   };
 }
 
@@ -171,11 +173,7 @@ export function loadBuild(): CharacterBuild | null {
     parsed.appearance = { ...DEFAULT_APPEARANCE, ...parsed.appearance };
     // Same idea for parts: missing → {}, unknown/illegal ids are dropped so
     // stale saves can't reference art that no longer ships.
-    parsed.parts = sanitizeAvatarParts(
-      parsed.parts,
-      AVATAR_PART_REGISTRY,
-      parsed.archetype
-    );
+    parsed.parts = ensureWeaponPart(parsed.parts, parsed.archetype);
     return parsed;
   } catch {
     return null;

@@ -14,9 +14,8 @@ import {
   loadBuild,
 } from '../game/character';
 import {
-  AVATAR_PART_REGISTRY,
   partsForSlot,
-  sanitizeAvatarParts,
+  ensureWeaponPart,
 } from '../game/avatarParts';
 import { gameAudio } from '../lib/gameAudio';
 import CharacterModel from './CharacterModel';
@@ -168,12 +167,9 @@ const CharacterCreator: React.FC<CharacterCreatorProps> = ({ onComplete }) => {
                           ...b.appearance,
                           tint: a.defaultTint,
                         },
-                        // Drop equipped parts the new archetype can't use.
-                        parts: sanitizeAvatarParts(
-                          b.parts,
-                          AVATAR_PART_REGISTRY,
-                          a.id
-                        ),
+                        // Drop parts the new archetype can't use, but always
+                        // keep a legal weapon equipped.
+                        parts: ensureWeaponPart(b.parts, a.id),
                       }))
                     }
                     className={`w-full text-left px-3 py-2 border text-[11px] transition-colors ${
