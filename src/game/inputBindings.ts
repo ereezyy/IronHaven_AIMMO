@@ -73,6 +73,7 @@ export const KEYBOARD_MAP: KeyBinding[] = [
   { name: 'jump', keys: ['Space'] },
   { name: 'crouch', keys: ['CtrlLeft', 'CtrlRight'] },
   { name: 'dodge', keys: ['KeyC'] },
+  { name: 'shoulder', keys: ['KeyQ'] },
   { name: 'sprint', keys: ['ShiftLeft', 'ShiftRight'] },
   { name: 'interact', keys: ['KeyE'] },
   { name: 'attack', keys: ['Mouse0'] },

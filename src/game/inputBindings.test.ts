@@ -83,6 +83,12 @@ describe('in-world digit bindings', () => {
     expect(dodge!.keys).toContain('KeyC');
   });
 
+  it('shoulder switch is on Q', () => {
+    const shoulder = KEYBOARD_MAP.find((b) => b.name === 'shoulder');
+    expect(shoulder).toBeDefined();
+    expect(shoulder!.keys).toContain('KeyQ');
+  });
+
   it('exposes the full movement + action bindings', () => {
     const names = KEYBOARD_MAP.map((b) => b.name);
     for (const n of [
