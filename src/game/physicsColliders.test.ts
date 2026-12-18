@@ -6,6 +6,7 @@ import {
   PLAYER_MOTION,
   groundColliderSpec,
   buildingColliderSpecs,
+  buildingBlocked,
   safehouseColliderSpec,
 } from './physicsColliders';
 import { CITY_BUILDINGS, CITY_RADIUS } from './cityLayout';
@@ -102,6 +103,14 @@ describe('buildingColliderSpecs', () => {
     for (const s of buildingColliderSpecs()) {
       expect(s.position[1] - s.halfExtents[1]).toBeCloseTo(0, 6);
     }
+  });
+
+  it('buildingBlocked flags points inside a building, not outside', () => {
+    const [b] = buildingColliderSpecs();
+    expect(buildingBlocked(b.position[0], b.position[2])).toBe(true);
+    expect(
+      buildingBlocked(b.position[0] + b.halfExtents[0] + 2, b.position[2])
+    ).toBe(false);
   });
 });
 

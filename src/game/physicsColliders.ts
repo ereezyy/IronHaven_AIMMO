@@ -69,6 +69,21 @@ export function buildingColliderSpecs(): CuboidSpec[] {
   }));
 }
 
+const buildingAabbs = CITY_BUILDINGS.map((b) => ({
+  minX: b.position[0] - b.size[0] / 2,
+  maxX: b.position[0] + b.size[0] / 2,
+  minZ: b.position[2] - b.size[2] / 2,
+  maxZ: b.position[2] + b.size[2] / 2,
+}));
+
+/** True when a world-space (x, z) point is inside any city building. */
+export function buildingBlocked(x: number, z: number): boolean {
+  for (const b of buildingAabbs) {
+    if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) return true;
+  }
+  return false;
+}
+
 /** Safehouse shell (must match the SafehouseLayer mesh: 5 × 3.2 × 4 box). */
 export function safehouseColliderSpec(): CuboidSpec {
   const [x, , z] = SAFEHOUSE.position;

@@ -2,6 +2,7 @@
 // The manager component owns rendering; this module owns behavior.
 
 import { isSafeZoneAt, isSpawnProtected } from './zones';
+import { buildingBlocked } from './physicsColliders';
 
 export type NpcType =
   | 'civilian'
@@ -320,8 +321,17 @@ function moveToward(npc: Npc, delta: number, speed: number): void {
   const distSq = dx * dx + dz * dz;
   if (distSq > 0.25) {
     const dist = Math.sqrt(distSq);
-    npc.x += (dx / dist) * speed * delta;
-    npc.z += (dz / dist) * speed * delta;
+    const stepX = (dx / dist) * speed * delta;
+    const stepZ = (dz / dist) * speed * delta;
+    // Slide around buildings instead of walking through them.
+    if (!buildingBlocked(npc.x + stepX, npc.z + stepZ)) {
+      npc.x += stepX;
+      npc.z += stepZ;
+    } else if (!buildingBlocked(npc.x + stepX, npc.z)) {
+      npc.x += stepX;
+    } else if (!buildingBlocked(npc.x, npc.z + stepZ)) {
+      npc.z += stepZ;
+    }
     npc.rotation = Math.atan2(dx, dz);
   }
 }
