@@ -29,12 +29,20 @@ export function clearance(from: Vector3, direction: Vector3, limit: number) {
 export class Shot {
   private distance = Infinity;
   private impact?: () => void;
+  private head = false;
   constructor(
     private origin: Vector3,
     private aim: Vector3,
     private range: number
   ) {}
-  offer(x: number, y: number, z: number, radius: number, hit: () => void) {
+  offer(
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    hit: () => void,
+    headshot = false
+  ) {
     const offset = new Vector3(x, y, z).sub(this.origin);
     const depth = offset.dot(this.aim);
     const length = offset.length();
@@ -47,12 +55,16 @@ export class Shot {
     if (clearance(this.origin, offset.normalize(), length) < length) return;
     this.distance = depth;
     this.impact = hit;
+    this.head = headshot;
   }
   resolve() {
     if (!this.impact) return false;
     this.impact();
     this.impact = undefined;
     return true;
+  }
+  get headshot() {
+    return this.head;
   }
 }
 

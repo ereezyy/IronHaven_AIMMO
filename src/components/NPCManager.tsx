@@ -150,15 +150,29 @@ const NPCManager: React.FC<NPCManagerProps> = ({
     attackApi.current = (damage, shot) => {
       for (const target of npcs) {
         if (target.mood === 'dead') continue;
-        shot.offer(target.x, 1.15, target.z, 0.62, () => {
+        const hit = (headshot: boolean) => {
           const events: NpcEvent[] = [];
-          damageNpc(target, damage, events);
+          damageNpc(
+            target,
+            headshot ? Math.round(damage * 2) : damage,
+            events
+          );
           const killed = events.some((e) => e.kind === 'kill');
           // Kill → big, fast eruption; hit → small splatter.
           if (killed) spawnBurst(target.x, 1.1, target.z, 34, 1.7);
-          else spawnBurst(target.x, 1.1, target.z, 14, 1);
+          else
+            spawnBurst(
+              target.x,
+              1.1,
+              target.z,
+              headshot ? 24 : 14,
+              headshot ? 1.3 : 1
+            );
           applyEvents(events);
-        });
+        };
+        // Head sphere wins when the reticle is high; torso otherwise.
+        shot.offer(target.x, 1.7, target.z, 0.24, () => hit(true), true);
+        shot.offer(target.x, 1.15, target.z, 0.62, () => hit(false));
       }
     };
     return () => {

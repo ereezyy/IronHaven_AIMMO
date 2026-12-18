@@ -1796,13 +1796,18 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           }
       }
       const landed = shot.resolve();
-      if (landed) gameAudio.play('hit', crit ? 0.35 : 0.22);
+      const headshot = landed && shot.headshot;
+      if (headshot) gameAudio.play('hit', 0.5);
+      else if (landed) gameAudio.play('hit', crit ? 0.35 : 0.22);
       reticle.current?.animate(
         [
-          { transform: 'scale(1.7)', color: landed ? '#ff533b' : '#ffd595' },
+          {
+            transform: headshot ? 'scale(2.1)' : 'scale(1.7)',
+            color: headshot ? '#ffd24a' : landed ? '#ff533b' : '#ffd595',
+          },
           { transform: 'scale(1)', color: '#fff' },
         ],
-        { duration: 220 }
+        { duration: headshot ? 260 : 220 }
       );
     };
 

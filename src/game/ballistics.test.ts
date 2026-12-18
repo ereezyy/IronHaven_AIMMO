@@ -48,3 +48,19 @@ it('stops at walls and rejects shots outside weapon range or pitch', () => {
   });
   expect(short.resolve()).toBe(false);
 });
+
+it('flags a headshot when the head sphere wins', () => {
+  const shot = new Shot(new Vector3(0, 1.7, 0), new Vector3(0, 0, -1), 18);
+  shot.offer(0, 1.7, -4, 0.24, () => {}, true);
+  shot.offer(0, 1.15, -4, 0.62, () => {});
+  expect(shot.resolve()).toBe(true);
+  expect(shot.headshot).toBe(true);
+});
+
+it('flags a body shot when aiming at the torso', () => {
+  const shot = new Shot(new Vector3(0, 1.15, 0), new Vector3(0, 0, -1), 18);
+  shot.offer(0, 1.7, -4, 0.24, () => {}, true);
+  shot.offer(0, 1.15, -4, 0.62, () => {});
+  expect(shot.resolve()).toBe(true);
+  expect(shot.headshot).toBe(false);
+});
