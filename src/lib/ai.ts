@@ -3,9 +3,10 @@ import { llmClient } from './llmClient';
 
 // Initialize Hugging Face client with better token handling
 const getHfToken = () => {
-  // Try different environment variable approaches
+  // Vite-exposed token, then a runtime global, then the placeholder.
+  // (`process.env` is unavailable in the browser; referencing it threw
+  // ReferenceError and silently killed HF client init.)
   const token =
-    process.env.REACT_APP_HUGGING_FACE_TOKEN ||
     import.meta.env.VITE_HUGGING_FACE_TOKEN ||
     (window as any).HUGGING_FACE_TOKEN ||
     'YOUR_HUGGING_FACE_TOKEN_HERE'; // Placeholder - replace with your token
