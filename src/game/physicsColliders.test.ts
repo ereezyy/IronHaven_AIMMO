@@ -1,3 +1,4 @@
+import { approachSpeed, runSpeed } from './runner';
 import { describe, it, expect } from 'vitest';
 import {
   PLAYER_CAPSULE,
@@ -37,7 +38,6 @@ describe('PLAYER_MOTION', () => {
   it('stays in the intended agile-on-foot range', () => {
     expect(PLAYER_MOTION.sprintSpeed).toBeGreaterThan(PLAYER_MOTION.walkSpeed);
     expect(PLAYER_MOTION.acceleration).toBeGreaterThan(0);
-    expect(PLAYER_MOTION.friction).toBeGreaterThan(0);
     expect(PLAYER_MOTION.jumpForce).toBeGreaterThan(0);
     expect(PLAYER_MOTION.gravity).toBeLessThan(0);
     expect(PLAYER_MOTION.groundedBias).toBeLessThan(0);
@@ -47,11 +47,19 @@ describe('PLAYER_MOTION', () => {
     );
   });
 
-  it('terminal speed exceeds sprint speed so sprint is actually reachable', () => {
-    // v += a*dt; v *= (1 - f*dt) → steady-state horizontal speed ≈ a / f.
-    const terminal = PLAYER_MOTION.acceleration / PLAYER_MOTION.friction;
-    expect(terminal).toBeGreaterThan(PLAYER_MOTION.sprintSpeed);
-  });
+  it.each([5, 15, 30, 60, 144])(
+    'reaches sprint and releases to walk at %i FPS',
+    (fps) => {
+      let speed = 0;
+      for (let i = 0; i < fps; i++)
+        speed = approachSpeed(speed, runSpeed(true, 100), 1 / fps);
+      expect(speed).toBe(PLAYER_MOTION.sprintSpeed);
+      expect(runSpeed(true, 0)).toBeGreaterThan(PLAYER_MOTION.walkSpeed);
+      for (let i = 0; i < fps; i++)
+        speed = approachSpeed(speed, runSpeed(false, 0), 1 / fps);
+      expect(speed).toBe(PLAYER_MOTION.walkSpeed);
+    }
+  );
 });
 
 describe('groundColliderSpec', () => {

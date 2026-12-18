@@ -1,3 +1,4 @@
+import { clearance, Magazines, Shot } from '../game/ballistics';
 import React, {
   Suspense,
   useCallback,
@@ -35,7 +36,10 @@ import {
   isWeaponDigit,
   weaponSlotFromDigit,
 } from '../game/inputBindings';
-import { readMouseSensitivity, writeMouseSensitivity } from '../game/mouseSettings';
+import {
+  readMouseSensitivity,
+  writeMouseSensitivity,
+} from '../game/mouseSettings';
 import { resolveBootGfxTier, vfxDensityForTier } from '../lib/playerExperience';
 import {
   ActiveObjectiveBar,
@@ -99,7 +103,7 @@ import KillFeed, { type KillFeedEntry } from './KillFeed';
 import InteractPrompt from './InteractPrompt';
 import GhostLayer from './GhostLayer';
 import GuidedTips from './GuidedTips';
-import { ACTIVE_ABILITIES, type ActiveAbilityId } from '../game/skills';
+import { ACTIVE_ABILITIES } from '../game/skills';
 import { COLORS } from '../game/uiTheme';
 import {
   loadGuidedTipsState,
@@ -338,10 +342,13 @@ const StaticWorldColliders: React.FC = () => {
 const ThirdPersonCamera: React.FC<{
   targetRef: React.MutableRefObject<THREE.Vector3>;
   rotationRef: React.MutableRefObject<number>;
+  pitchRef: React.MutableRefObject<number>;
+  aimRef: React.MutableRefObject<THREE.Vector3>;
+  originRef: React.MutableRefObject<THREE.Vector3>;
   shakeRef: React.MutableRefObject<number>;
-}> = ({ targetRef, rotationRef, shakeRef }) => {
+}> = ({ targetRef, rotationRef, pitchRef, aimRef, originRef, shakeRef }) => {
   const { camera } = useThree();
-  const distance = useRef(6);
+  const distance = useRef(3.8);
   const offset = useRef(new THREE.Vector3());
   const ideal = useRef(new THREE.Vector3());
   const look = useRef(new THREE.Vector3());
@@ -363,13 +370,29 @@ const ThirdPersonCamera: React.FC<{
     const target = targetRef.current;
     const rot = rotationRef.current;
 
-    offset.current.set(
-      Math.sin(rot) * distance.current,
-      2,
-      Math.cos(rot) * distance.current
+    const pitch = pitchRef.current - 0.045;
+    const cos = Math.cos(pitch);
+    const aim = aimRef.current.set(
+      -Math.sin(rot) * cos,
+      Math.sin(pitch),
+      -Math.cos(rot) * cos
     );
-    ideal.current.copy(target).add(offset.current);
-    camera.position.lerp(ideal.current, 0.1);
+    const origin = originRef.current.copy(target);
+    origin.y += 0.64;
+    // A shoulder view leaves the reticle clear. Pull the boom in at walls.
+    const side = offset.current.set(Math.cos(rot), 0, -Math.sin(rot));
+    origin.addScaledVector(
+      side,
+      Math.max(0, clearance(origin, side, 0.75) - 0.1)
+    );
+    const back = side.copy(aim).negate();
+    const boom = Math.min(
+      distance.current,
+      back.y < 0 ? (origin.y - 0.25) / -back.y : Infinity
+    );
+    const free = Math.max(0, clearance(origin, back, boom) - 0.12);
+    ideal.current.copy(origin).addScaledVector(back, free);
+    camera.position.copy(ideal.current);
 
     // Decaying random camera shake on player damage.
     if (shakeRef.current > 0) {
@@ -380,7 +403,7 @@ const ThirdPersonCamera: React.FC<{
       camera.position.z += (Math.random() - 0.5) * s;
     }
 
-    look.current.set(target.x, target.y + 1.5, target.z);
+    look.current.copy(ideal.current).addScaledVector(aim, 8);
     camera.lookAt(look.current);
   });
 
@@ -517,6 +540,9 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [playerId] = useState(() => `player_${crypto.randomUUID()}`);
   const playerPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1, 0));
   const playerRotRef = useRef(0);
+  const pitchRef = useRef(0);
+  const aimRef = useRef(new THREE.Vector3(0, 0, -1));
+  const originRef = useRef(new THREE.Vector3());
   const lastBroadcast = useRef(0);
   const lastBroadcastPos = useRef(new THREE.Vector3(0, 1, 0));
   const lastCombat = useRef(false);
@@ -554,6 +580,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   // Adaptive GPU tier — low-end boots on performance; steps down on context loss.
   const [gfxTier, setGfxTier] = useState<GfxTier>(() => resolveBootGfxTier());
   const gfx = getGfxSettings(gfxTier);
+  const lightweight = gfxTier === 'safe' || gfxTier === 'performance';
   const onGfxDegrade = useCallback((tier: GfxTier) => setGfxTier(tier), []);
   const [gfxOpen, setGfxOpen] = useState(false);
   const gfxOpenRef = useRef(false);
@@ -586,6 +613,49 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const vehicleState = useRef<VehicleState>({ id: null, driving: false });
   const drivingRef = useRef(false);
   const [isDriving, setIsDriving] = useState(false);
+  const gun = gameStore.getCurrentWeapon();
+  const slots = React.useMemo(
+    () =>
+      Array.from(new Set(gameStore.inventory))
+        .map((id) => weapons.find((w) => w.id === id))
+        .filter((w): w is (typeof weapons)[number] => !!w)
+        .slice(0, 4),
+    [gameStore.inventory]
+  );
+  const mags = React.useMemo(() => new Magazines(), [spawnKey]);
+  const [, refreshAmmo] = React.useReducer((n: number) => n + 1, 0);
+  const reloadTimer = useRef<number>();
+  const reticle = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(reloadTimer.current);
+      mags.reloading = '';
+    };
+  }, [mags, gun.id, isDead, isDriving]);
+  const equippedParts = React.useMemo(() => {
+    const parts = { ...gameStore.character.parts };
+    if (['melee', 'throwable', 'consumable'].includes(gun.weaponType))
+      delete parts.weapon;
+    else if (
+      parts.weapon &&
+      gun.id === (gameStore.character.startingWeaponId || 'cyber_pistol')
+    ) {
+      // Preserve the creator's cosmetic choice on the starter.
+      return parts;
+    } else if (gun.weaponType === 'pistol') parts.weapon = 'weapon_blaster_a';
+    else if (gun.weaponType === 'rifle' || gun.weaponType === 'sniper')
+      parts.weapon = 'weapon_blaster_e';
+    else
+      parts.weapon =
+        gun.weaponType === 'shotgun' ? 'weapon_blaster_d' : 'weapon_blaster_p';
+    return parts;
+  }, [
+    gameStore.character.parts,
+    gameStore.character.startingWeaponId,
+    gun.id,
+    gun.weaponType,
+  ]);
+
   const [socialOpen, setSocialOpen] = useState(false);
   const socialOpenRef = useRef(false);
   const [nearestShop, setNearestShop] = useState<WorldShop | null>(null);
@@ -790,7 +860,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       avatar: {
         archetype: s.character.archetype,
         appearance: s.character.appearance,
-        parts: s.character.parts,
+        parts: equippedParts,
       },
     });
 
@@ -1517,7 +1587,26 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         setMuted(gameAudio.toggleMute());
       } else if (e.code === 'KeyJ') {
         void requestAiContract();
-      } else if (e.code === 'KeyR' && !blocked) {
+      } else if (
+        e.code === 'KeyR' &&
+        !blocked &&
+        !isDead &&
+        !drivingRef.current &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey
+      ) {
+        const weapon = useGameStore.getState().getCurrentWeapon();
+        if (mags.begin(weapon)) {
+          gameAudio.play('reload');
+          refreshAmmo();
+          reloadTimer.current = window.setTimeout(() => {
+            mags.finish(weapon);
+            refreshAmmo();
+            gameAudio.play('ui', 0.12);
+          }, weapon.reloadTime * 1000);
+        }
+      } else if (e.code === 'KeyV' && !blocked) {
         harvestApi.current?.();
       } else if (e.code === 'KeyC' && !blocked) {
         castApi.current?.();
@@ -1588,10 +1677,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         const slot = weaponSlotFromDigit(e.code);
         if (slot != null) {
           const s = useGameStore.getState();
-          const loadout = s.inventory.filter((id) =>
-            weapons.some((w) => w.id === id)
-          );
-          const pick = loadout[slot];
+          const pick = slots[slot]?.id;
           if (pick) {
             s.setCurrentWeaponId(pick);
             gameAudio.play('ui', 0.12);
@@ -1600,7 +1686,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       }
     };
 
-    const handleMouseDown = () => {
+    const handleMouseDown = (event: MouseEvent) => {
+      if (event.button !== 0) return;
       if (
         dialogueOpenRef.current ||
         marketOpenRef.current ||
@@ -1630,7 +1717,10 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       const combat = st.playerStats.skills.combat;
       const now = Date.now();
       if (now - lastAttack.current < attackCooldownMs(weapon.fireRate)) return;
+      if (!mags.fire(weapon)) return;
+      refreshAmmo();
       lastAttack.current = now;
+      const shot = new Shot(originRef.current, aimRef.current, weapon.range);
 
       // High-end damage pipeline: weapon → combat skill → passives → buffs → crit
       const mods = st.getModifiers();
@@ -1645,7 +1735,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
 
       const dmg = rolled;
       playerFireApi.current?.();
-      attackApi.current?.(dmg, weapon.range);
+      attackApi.current?.(dmg, shot);
 
       // Boss / hunt with specialized multipliers
       const bossDmg = Math.round(
@@ -1653,59 +1743,67 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           mods.bossDamage *
           (now < st.buffs.pvpBossUntil ? st.buffs.pvpBossMult : 1)
       );
-      bossAttackApi.current?.(bossDmg, weapon.range);
-      huntAttackApi.current?.(Math.round(dmg * mods.huntDamage), weapon.range);
-      gameAudio.play('hit', crit ? 0.35 : 0.22);
+      bossAttackApi.current?.(bossDmg, shot);
+      huntAttackApi.current?.(Math.round(dmg * mods.huntDamage), shot);
+      if (weapon.weaponType !== 'melee') gameAudio.play('shot', 0.32);
 
       // Open-world PvP
       const pos = playerPosRef.current;
       const zone = zoneAt(pos.x, pos.z);
       if (allowsPvp(zone, st.pvpEnabled)) {
-        let best: OtherPlayer | null = null;
-        let bestSq = weapon.range * weapon.range * 1.4;
-        for (const o of otherPlayers) {
-          if (o.health <= 0) continue;
-          if (zone.kind === 'pve' && !o.pvp && !st.pvpEnabled) continue;
-          const dx = o.position[0] - pos.x;
-          const dz = o.position[2] - pos.z;
-          const d = dx * dx + dz * dz;
-          if (d < bestSq) {
-            bestSq = d;
-            best = o;
+        const channel = pvpChannelRef.current;
+        if (channel)
+          for (const best of otherPlayers) {
+            if (best.health <= 0) continue;
+            if (zone.kind === 'pve' && !best.pvp && !st.pvpEnabled) continue;
+            shot.offer(
+              best.position[0],
+              best.position[1] + 0.15,
+              best.position[2],
+              0.62,
+              () => {
+                const pvpDmg = Math.round(
+                  dmg *
+                    mods.pvpDamage *
+                    (now < st.buffs.pvpBossUntil ? st.buffs.pvpBossMult : 1)
+                );
+                channel.send({
+                  type: 'broadcast',
+                  event: 'pvp-hit',
+                  payload: {
+                    targetId: best.id,
+                    damage: pvpDmg,
+                    from: st.username,
+                  },
+                });
+                setOtherPlayers((prev) =>
+                  prev.map((o) =>
+                    o.id === best.id
+                      ? { ...o, health: Math.max(0, o.health - pvpDmg) }
+                      : o
+                  )
+                );
+                if (best.health - pvpDmg <= 0) {
+                  st.registerPvpKill();
+                  st.updateStats({
+                    money: st.playerStats.money + 150,
+                    reputation: st.playerStats.reputation + 3,
+                  });
+                  gameAudio.play('kill', 0.4);
+                }
+              }
+            );
           }
-        }
-        if (best && pvpChannelRef.current) {
-          const pvpDmg = Math.round(
-            dmg *
-              mods.pvpDamage *
-              (now < st.buffs.pvpBossUntil ? st.buffs.pvpBossMult : 1)
-          );
-          pvpChannelRef.current.send({
-            type: 'broadcast',
-            event: 'pvp-hit',
-            payload: {
-              targetId: best.id,
-              damage: pvpDmg,
-              from: st.username,
-            },
-          });
-          setOtherPlayers((prev) =>
-            prev.map((o) =>
-              o.id === best!.id
-                ? { ...o, health: Math.max(0, o.health - pvpDmg) }
-                : o
-            )
-          );
-          if (best.health - pvpDmg <= 0) {
-            st.registerPvpKill();
-            st.updateStats({
-              money: st.playerStats.money + 150,
-              reputation: st.playerStats.reputation + 3,
-            });
-            gameAudio.play('kill', 0.4);
-          }
-        }
       }
+      const landed = shot.resolve();
+      if (landed) gameAudio.play('hit', crit ? 0.35 : 0.22);
+      reticle.current?.animate(
+        [
+          { transform: 'scale(1.7)', color: landed ? '#ff533b' : '#ffd595' },
+          { transform: 'scale(1)', color: '#fff' },
+        ],
+        { duration: 220 }
+      );
     };
 
     window.addEventListener('keydown', handleKey);
@@ -1718,6 +1816,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     // listeners keep a stale snapshot (e.g. controlsOpen stuck true blocked
     // firing forever after the controls card closed).
   }, [
+    mags,
+    slots,
     aiPanelOpen,
     shopOpen,
     otherPlayers,
@@ -1731,7 +1831,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     <div className="w-full h-screen bg-black relative">
       <KeyboardControls map={KEYBOARD_MAP}>
         <Canvas
-          shadows
+          shadows={!lightweight}
           dpr={gfx.dpr}
           camera={{ position: [0, 5, 10], fov: 75 }}
           gl={{
@@ -1758,7 +1858,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             position={[50, 60, 25]}
             intensity={0.6}
             color="#cccfd4"
-            castShadow
+            castShadow={!lightweight}
             shadow-mapSize-width={gfx.shadowMapSize}
             shadow-mapSize-height={gfx.shadowMapSize}
             shadow-camera-far={100}
@@ -1795,11 +1895,11 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               color="#ffb066"
             />
 
-            <MMOWorld />
+            <MMOWorld light={lightweight} />
 
             {/* Sprite atmosphere: rain, steam vents, crowd silhouettes,
                 patrol drones. */}
-            <AmbientVFX playerPosRef={playerPosRef} />
+            {gfxTier !== 'safe' && <AmbientVFX playerPosRef={playerPosRef} />}
 
             {/* Rapier world: kinematic player capsule vs fixed ground +
                 building cuboids. timeStep="vary" keeps physics in lockstep
@@ -1808,6 +1908,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               <StaticWorldColliders />
               <MMOPlayer
                 key={spawnKey}
+                pitchRef={pitchRef}
                 playerId={playerId}
                 onUpdate={handlePlayerUpdate}
                 flashApi={playerFlashApi}
@@ -1820,7 +1921,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
                 gear={gameStore.character.appearance.gear}
                 archetype={gameStore.character.archetype}
                 bodyScale={gameStore.character.appearance.bodyScale}
-                parts={gameStore.character.parts}
+                parts={equippedParts}
                 drivingRef={drivingRef}
                 externalPosRef={playerPosRef}
                 deadRef={deadRef}
@@ -1893,12 +1994,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             <ThirdPersonCamera
               targetRef={playerPosRef}
               rotationRef={playerRotRef}
+              pitchRef={pitchRef}
+              aimRef={aimRef}
+              originRef={originRef}
               shakeRef={cameraShake}
             />
 
             {/* Compile every shader / upload every texture during the load
                 gate instead of hitching on first sight. */}
-            <Preload all />
+            {!lightweight && <Preload all />}
           </Suspense>
 
           {/* Post stack is tiered (balanced by default — no SSAO). Each
@@ -1965,56 +2069,87 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       </KeyboardControls>
 
       <LoadingScreen />
+      {!isDead && !isDriving && !controlsOpen && !activeCutscene && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-white">
+          <div ref={reticle} className="drop-shadow-[0_1px_2px_black]">
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 26 26"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M1 13h6m12 0h6M13 1v6m0 12v6" />
+              <circle cx="13" cy="13" r="1" />
+            </svg>
+          </div>
+          {gun.maxAmmo > 0 && gun.weaponType !== 'consumable' && (
+            <div
+              data-ammo={mags.count(gun)}
+              className="absolute top-1/2 mt-7 rounded bg-black/60 px-2 py-1 font-mono text-xs"
+            >
+              {mags.reloading === gun.id
+                ? 'RELOADING'
+                : mags.count(gun)
+                  ? `${mags.count(gun)} / ${gun.maxAmmo}`
+                  : 'R · RELOAD'}
+            </div>
+          )}
+        </div>
+      )}
 
       <AtmosphereOverlay />
 
       {/* Live systems strip */}
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 font-mono flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-[#222428] bg-black/70 backdrop-blur-sm px-4 py-1.5 text-[10px] tracking-[0.18em] uppercase max-w-[90vw]">
-        <span className="text-neutral-400">
-          {gameStore.club ? `[${gameStore.club.tag}] ` : ''}
-          {gameStore.username || 'Runner'}
-        </span>
-        <span style={{ color: getFaction(gameStore.factionId).color }}>
-          {getFaction(gameStore.factionId).name}
-        </span>
-        <span className="text-neutral-500">{zoneLabel}</span>
-        <span style={{ color: gameStore.pvpEnabled ? '#c03a30' : '#5a5d62' }}>
-          {gameStore.pvpEnabled ? 'pvp armed' : 'pvp off'}
-        </span>
-        <span style={{ color: aiReady ? '#c03a30' : '#5a5d62' }}>
-          {aiReady ? 'grok' : 'scripted'}
-        </span>
-        <span
-          title="Graphics tier (auto-drops on GPU context loss)"
-          style={{
-            color:
-              gfxTier === 'safe'
-                ? '#c03a30'
-                : gfxTier === 'performance'
-                  ? '#c9a227'
+      {!pointerLocked && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 font-mono flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-[#222428] bg-black/70 backdrop-blur-sm px-4 py-1.5 text-[10px] tracking-[0.18em] uppercase max-w-[90vw]">
+          <span className="text-neutral-400">
+            {gameStore.club ? `[${gameStore.club.tag}] ` : ''}
+            {gameStore.username || 'Runner'}
+          </span>
+          <span style={{ color: getFaction(gameStore.factionId).color }}>
+            {getFaction(gameStore.factionId).name}
+          </span>
+          <span className="text-neutral-500">{zoneLabel}</span>
+          <span style={{ color: gameStore.pvpEnabled ? '#c03a30' : '#5a5d62' }}>
+            {gameStore.pvpEnabled ? 'pvp armed' : 'pvp off'}
+          </span>
+          <span style={{ color: aiReady ? '#c03a30' : '#5a5d62' }}>
+            {aiReady ? 'grok' : 'scripted'}
+          </span>
+          <span
+            title="Graphics tier (auto-drops on GPU context loss)"
+            style={{
+              color:
+                gfxTier === 'safe'
+                  ? '#c03a30'
+                  : gfxTier === 'performance'
+                    ? '#c9a227'
+                    : '#5a5d62',
+            }}
+          >
+            gfx {gfxTier}
+          </span>
+          <span
+            style={{
+              color:
+                SUPABASE_CONFIGURED && !isSupabaseRuntimeOffline()
+                  ? '#3f7d4e'
                   : '#5a5d62',
-          }}
-        >
-          gfx {gfxTier}
-        </span>
-        <span
-          style={{
-            color:
-              SUPABASE_CONFIGURED && !isSupabaseRuntimeOffline()
-                ? '#3f7d4e'
-                : '#5a5d62',
-          }}
-        >
-          {SUPABASE_CONFIGURED && !isSupabaseRuntimeOffline()
-            ? `${otherPlayers.length + 1} online`
-            : otherPlayers.length > 0
-              ? `${otherPlayers.length + 1} online · local`
-              : 'offline · ghosts'}
-        </span>
-        {muted && <span className="text-neutral-500">muted</span>}
-      </div>
+            }}
+          >
+            {SUPABASE_CONFIGURED && !isSupabaseRuntimeOffline()
+              ? `${otherPlayers.length + 1} online`
+              : otherPlayers.length > 0
+                ? `${otherPlayers.length + 1} online · local`
+                : 'offline · ghosts'}
+          </span>
+          {muted && <span className="text-neutral-500">muted</span>}
+        </div>
+      )}
 
       <MMOHUD
+        compact={pointerLocked}
         health={gameStore.playerStats.health}
         stamina={staminaRef.current}
         mana={100}
@@ -2138,7 +2273,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
                 ? [
                     {
                       id: 'harvest',
-                      keyLabel: 'r',
+                      keyLabel: 'v',
                       text: `harvest · ${nearestHarvest.label}`,
                     },
                   ]
@@ -2231,6 +2366,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         const tip = currentTip(tipsState);
         if (!tip || !tipsReady) return null;
         const hideCoach =
+          pointerLocked ||
           Boolean(activeCutscene) ||
           controlsOpen ||
           skillsOpen ||
@@ -2326,6 +2462,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           Boolean(activeCutscene) ||
           controlsOpen ||
           isDead ||
+          (pointerLocked && !controlsPinned) ||
           (!controlsPinned && !helpDismissed)
         }
       />
@@ -2339,7 +2476,13 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         }}
       />
       <DailyBoardSplashGate
-        ready={tipsReady && !controlsOpen && !activeCutscene && !isDead}
+        ready={
+          tipsReady &&
+          !pointerLocked &&
+          !controlsOpen &&
+          !activeCutscene &&
+          !isDead
+        }
         board={gameStore.dailyBoard}
         onOpenLog={() => {
           questOpenRef.current = true;
@@ -2609,7 +2752,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       )}
 
       {/* Pass strip — under minimap (minimap owns top-right). */}
-      {!activeCutscene && (
+      {!pointerLocked && !activeCutscene && (
         <button
           type="button"
           onClick={() => {
@@ -2642,7 +2785,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       )}
 
       {/* Compact help — auto-hides once player dismisses or opens a panel. */}
-      {!helpDismissed &&
+      {!pointerLocked &&
+        !helpDismissed &&
         !activeCutscene &&
         !controlsOpen &&
         !skillsOpen &&
@@ -2656,7 +2800,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         !isDead && (
           <div className="absolute bottom-[5.5rem] left-1/2 -translate-x-1/2 z-20 font-mono border border-[#222428] bg-black/65 backdrop-blur-sm px-4 py-2 text-center max-w-[92vw]">
             <div className="text-[10px] tracking-[0.16em] uppercase text-neutral-400">
-              <span style={{ color: COLORS.accent }}>wasd</span> move ·{' '}
+              <span style={{ color: COLORS.accent }}>wasd</span> move · Shift
+              run · Space jump · R reload ·{' '}
               <span style={{ color: COLORS.accent }}>e</span> talk ·{' '}
               <span style={{ color: COLORS.accent }}>1–4</span> weapons ·{' '}
               <span style={{ color: COLORS.accent }}>j</span> job ·{' '}
@@ -2676,15 +2821,19 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
 
       {/* Ability hotbar + weapon hint + SP */}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 font-mono flex items-end gap-1.5">
-        {[1, 2, 3, 4].map((n) => (
+        {slots.map((item, index) => (
           <div
-            key={`w${n}`}
-            className="relative w-10 h-12 border border-[#222428] bg-black/70 flex flex-col items-center justify-center"
-            title="Weapon slot"
+            key={item.id}
+            title={item.name}
+            className={`w-16 h-12 border bg-black/80 flex flex-col items-center justify-center ${item.id === gun.id ? 'border-orange-400 text-orange-200' : 'border-neutral-700 text-neutral-300'}`}
           >
-            <span className="text-[8px] text-neutral-600">{n}</span>
-            <span className="text-[7px] tracking-[0.1em] uppercase text-neutral-500">
-              arm
+            <span className="text-[10px]">{index + 1}</span>
+            <span className="text-[10px] uppercase">
+              {item.weaponType === 'consumable'
+                ? 'stim'
+                : item.weaponType === 'throwable'
+                  ? 'grenade'
+                  : item.weaponType}
             </span>
           </div>
         ))}

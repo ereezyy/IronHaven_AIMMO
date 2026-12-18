@@ -52,7 +52,8 @@ const MMOChat: React.FC<MMOChatProps> = ({
     {
       id: crypto.randomUUID(),
       username: 'System',
-      message: 'Tab economy · F vehicle · R harvest · H stim · J job',
+      message:
+        'Tab economy · F vehicle · R reload · V harvest · H stim · J job',
       channel: 'global',
       timestamp: Date.now(),
     },
@@ -62,7 +63,7 @@ const MMOChat: React.FC<MMOChatProps> = ({
     'global' | 'local' | 'party' | 'guild' | 'whisper'
   >('global');
   const [whisperTo, setWhisperTo] = useState('');
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [live, setLive] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -207,6 +208,7 @@ const MMOChat: React.FC<MMOChatProps> = ({
     return (
       <button
         onClick={() => setIsExpanded(true)}
+        aria-label="Open chat"
         className="absolute bottom-20 left-4 z-[18] font-mono border border-[#222428] bg-black/60 backdrop-blur-sm p-3 text-neutral-400 hover:text-neutral-200 transition-colors"
       >
         <MessageCircle size={18} />

@@ -41,7 +41,7 @@ export const weapons: Weapon[] = [
     id: 'cyber_pistol',
     name: 'Cyber Pistol',
     damage: 25,
-    range: 4.5,
+    range: 18,
     fireRate: 3,
     ammo: 12,
     maxAmmo: 12,

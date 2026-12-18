@@ -290,6 +290,11 @@ describe('applyCharacter starting loadout', () => {
     const s = useGameStore.getState();
     expect(s.currentWeaponId).toBe('quantum_shotgun');
     expect(s.inventory).toContain('quantum_shotgun');
+    expect(s.inventory.slice(1, 4)).toEqual([
+      'quantum_shotgun',
+      'frag_grenade',
+      'health_stim',
+    ]);
     expect(s.inventory).toContain('cyber_pistol');
   });
 

@@ -849,7 +849,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     const skills = resolveSkills(build);
     const chosen = build.startingWeaponId;
     const kit = [...arch.startingKit];
-    if (chosen && !kit.includes(chosen)) kit.push(chosen);
+    if (chosen && !kit.includes(chosen)) {
+      // Keep a custom primary selectable on 2 without displacing utility slots.
+      kit.push(kit[1]);
+      kit[1] = chosen;
+    }
     set({
       _characterApplied: true,
       character: build,
