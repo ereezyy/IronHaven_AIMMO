@@ -46,6 +46,12 @@ describe('PLAYER_MOTION', () => {
       PLAYER_MOTION.staminaDrainPerSecond
     );
   });
+
+  it('terminal speed exceeds sprint speed so sprint is actually reachable', () => {
+    // v += a*dt; v *= (1 - f*dt) → steady-state horizontal speed ≈ a / f.
+    const terminal = PLAYER_MOTION.acceleration / PLAYER_MOTION.friction;
+    expect(terminal).toBeGreaterThan(PLAYER_MOTION.sprintSpeed);
+  });
 });
 
 describe('groundColliderSpec', () => {

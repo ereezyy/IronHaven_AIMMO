@@ -45,8 +45,8 @@ export const CHARACTER_CONTROLLER = {
 export const PLAYER_MOTION = {
   walkSpeed: 4.2,
   sprintSpeed: 8.4,
-  acceleration: 34,
-  friction: 12,
+  acceleration: 50,
+  friction: 5,
   jumpForce: 8.5,
   gravity: -25,
   groundedBias: -1.25,
