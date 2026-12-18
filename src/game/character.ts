@@ -57,7 +57,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     blurb: 'Balanced street operator. Survives by adapting.',
     baseSkills: { combat: 12, stealth: 12, driving: 12, intimidation: 10 },
     startingMoney: 1000,
-    startingKit: [],
+    startingKit: ['cyber_pistol', 'plasma_rifle'],
     defaultTint: '#d4d5d8',
   },
   {
@@ -66,7 +66,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     blurb: 'Front-line muscle. Hits hard, talks with fists.',
     baseSkills: { combat: 18, stealth: 8, driving: 10, intimidation: 14 },
     startingMoney: 800,
-    startingKit: ['cyber_pistol'],
+    startingKit: ['cyber_pistol', 'plasma_rifle'],
     defaultTint: '#c9a08a',
   },
   {
@@ -75,7 +75,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     blurb: 'Shadow work. Quiet scrapes, clean exits.',
     baseSkills: { combat: 10, stealth: 18, driving: 12, intimidation: 8 },
     startingMoney: 900,
-    startingKit: [],
+    startingKit: ['cyber_pistol', 'plasma_rifle'],
     defaultTint: '#9fb2c8',
   },
   {
@@ -84,7 +84,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     blurb: 'Deals, crafts, and drives the economy.',
     baseSkills: { combat: 8, stealth: 10, driving: 14, intimidation: 16 },
     startingMoney: 1400,
-    startingKit: [],
+    startingKit: ['cyber_pistol', 'plasma_rifle'],
     defaultTint: '#c9b27a',
   },
 ];

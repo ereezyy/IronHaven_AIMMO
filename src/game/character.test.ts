@@ -32,6 +32,13 @@ describe('character build', () => {
     expect(ARCHETYPES).toHaveLength(4);
   });
 
+  it('every archetype spawns with a pistol and rifle', () => {
+    for (const a of ARCHETYPES) {
+      expect(a.startingKit).toContain('cyber_pistol');
+      expect(a.startingKit).toContain('plasma_rifle');
+    }
+  });
+
   it('seeds every appearance field on a fresh build', () => {
     const a = defaultBuild('Y').appearance;
     expect(a.accent2).toBe(DEFAULT_APPEARANCE.accent2);
