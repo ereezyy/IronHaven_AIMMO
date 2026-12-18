@@ -238,7 +238,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       }
     }
 
-    const { forward, backward, left, right, sprint } = get();
+    const { forward, backward, left, right, sprint, crouch } = get();
 
     // Soft gamepad support (first connected pad).
     let padFwd = 0;
@@ -278,7 +278,9 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     pitchRef.current = mouseY.current;
     const stamina = energy.current;
-    const moveSpeed = runSpeed(sprint || padSprint, stamina);
+    const moveSpeed = crouch
+      ? PLAYER_MOTION.crouchSpeed
+      : runSpeed(sprint || padSprint, stamina);
     const jumpForce = PLAYER_MOTION.jumpForce;
     const gravity = PLAYER_MOTION.gravity;
 

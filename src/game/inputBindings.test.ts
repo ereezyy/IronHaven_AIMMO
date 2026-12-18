@@ -70,6 +70,13 @@ describe('in-world digit bindings', () => {
     expect(sprint!.keys).toContain('ShiftRight');
   });
 
+  it('crouch works on both Ctrl keys', () => {
+    const crouch = KEYBOARD_MAP.find((b) => b.name === 'crouch');
+    expect(crouch).toBeDefined();
+    expect(crouch!.keys).toContain('CtrlLeft');
+    expect(crouch!.keys).toContain('CtrlRight');
+  });
+
   it('exposes the full movement + action bindings', () => {
     const names = KEYBOARD_MAP.map((b) => b.name);
     for (const n of [

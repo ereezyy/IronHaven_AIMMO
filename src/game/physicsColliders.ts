@@ -43,8 +43,9 @@ export const CHARACTER_CONTROLLER = {
 
 /** Shared on-foot locomotion tuning for MMOPlayer. */
 export const PLAYER_MOTION = {
-  walkSpeed: 4.2,
-  sprintSpeed: 8.4,
+  walkSpeed: 6,
+  sprintSpeed: 10,
+  crouchSpeed: 2,
   acceleration: 50,
   jumpForce: 10,
   gravity: -25,

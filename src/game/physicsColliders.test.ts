@@ -60,6 +60,12 @@ describe('PLAYER_MOTION', () => {
       expect(speed).toBe(PLAYER_MOTION.walkSpeed);
     }
   );
+
+  it('orders speeds crouch < walk < sprint', () => {
+    expect(PLAYER_MOTION.crouchSpeed).toBeLessThan(PLAYER_MOTION.walkSpeed);
+    expect(PLAYER_MOTION.walkSpeed).toBeLessThan(PLAYER_MOTION.sprintSpeed);
+    expect(PLAYER_MOTION.sprintSpeed).toBeGreaterThanOrEqual(10);
+  });
 });
 
 describe('groundColliderSpec', () => {
