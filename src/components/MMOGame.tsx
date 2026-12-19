@@ -1692,7 +1692,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           reloadTimer.current = window.setTimeout(() => {
             mags.finish(weapon);
             refreshAmmo();
-            gameAudio.play('ui', 0.12);
+            gameAudio.play('reloadFinish', 0.2);
           }, weapon.reloadTime * 1000);
         }
       } else if (e.code === 'KeyV' && !blocked) {

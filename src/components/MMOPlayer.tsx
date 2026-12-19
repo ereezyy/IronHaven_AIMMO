@@ -19,6 +19,7 @@ import {
 import { approachSpeed, canJump, COYOTE_TIME, runSpeed } from '../game/runner';
 import { readMouseSensitivity } from '../game/mouseSettings';
 import { inputGate } from '../game/inputGate';
+import { frameTimeScale } from '../game/feedback';
 import type { GearLevel, ArchetypeId } from '../game/character';
 import type { AvatarParts } from '../game/avatarParts';
 
@@ -217,7 +218,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   }, [gl]);
 
   useFrame((_, elapsed) => {
-    const delta = Math.min(elapsed, 0.25);
+    const delta = Math.min(elapsed, 0.25) * frameTimeScale();
     const body = bodyRef.current;
     const controller = controllerRef.current;
     if (!body || !controller) return;

@@ -34,6 +34,18 @@ export function hitstopScale(elapsedMs: number): number {
   return elapsedMs < HITSTOP_MS ? HITSTOP_TIME_SCALE : 1;
 }
 
+let hitstopUntil = 0;
+
+/** Freeze the world for one hitstop window (kill only). */
+export function triggerHitstop(now = performance.now()): void {
+  hitstopUntil = now + HITSTOP_MS;
+}
+
+/** Multiplier for frame deltas: 0.08 inside the window, 1 outside. */
+export function frameTimeScale(now = performance.now()): number {
+  return now < hitstopUntil ? HITSTOP_TIME_SCALE : 1;
+}
+
 /** Remaining camera kick at `elapsedMs` since the shot. */
 export function recoilOffset(
   spec: RecoilSpec,

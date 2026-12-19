@@ -6,6 +6,8 @@ import {
   tracerAlpha,
   damageAlpha,
   damageRise,
+  triggerHitstop,
+  frameTimeScale,
   HITSTOP_MS,
   HITSTOP_TIME_SCALE,
   TRACER_MS,
@@ -92,5 +94,16 @@ describe('damage numbers', () => {
       6
     );
     expect(damageAlpha(DAMAGE_NUMBER_MS)).toBeCloseTo(0, 6);
+  });
+});
+
+describe('hitstop', () => {
+  it('drops the frame time-scale to 0.08 for 45ms then restores', () => {
+    const t0 = 1000;
+    triggerHitstop(t0);
+    expect(frameTimeScale(t0)).toBe(HITSTOP_TIME_SCALE);
+    expect(frameTimeScale(t0 + 44)).toBe(HITSTOP_TIME_SCALE);
+    expect(frameTimeScale(t0 + 45)).toBe(1);
+    expect(frameTimeScale(t0 + 1000)).toBe(1);
   });
 });

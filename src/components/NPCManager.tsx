@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import CharacterModel from './CharacterModel';
 import { radialTexture } from './AmbientVFX';
 import { pushMoney } from './CombatFeedback';
+import { triggerHitstop } from '../game/feedback';
 import { useGameStore } from '../store/gameState';
 import {
   Npc,
@@ -169,6 +170,7 @@ const NPCManager: React.FC<NPCManagerProps> = ({
           // Kill → big, fast eruption; hit → small splatter.
           if (killed) {
             spawnBurst(target.x, 1.1, target.z, 34, 1.7);
+            triggerHitstop();
             const ke = events.find(
               (e) => e.kind === 'kill'
             ) as { money?: number } | undefined;
