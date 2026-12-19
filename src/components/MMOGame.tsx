@@ -1793,7 +1793,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           .addScaledVector(aimRef.current, wall);
         pushExplosion(blast.x, blast.y, blast.z);
         explosionApi.current?.(blast.x, blast.z, 6, weapon.damage);
-        gameAudio.play('shot', 0.32);
+        gameAudio.shotWeapon(weapon.weaponType, 0.32);
         return;
       }
       const shot = new Shot(originRef.current, aimRef.current, weapon.range);
@@ -1821,7 +1821,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       );
       bossAttackApi.current?.(bossDmg, shot);
       huntAttackApi.current?.(Math.round(dmg * mods.huntDamage), shot);
-      if (weapon.weaponType !== 'melee') gameAudio.play('shot', 0.32);
+      if (weapon.weaponType !== 'melee')
+        gameAudio.shotWeapon(weapon.weaponType, 0.32);
 
       // Open-world PvP
       const pos = playerPosRef.current;

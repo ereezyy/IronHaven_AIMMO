@@ -146,6 +146,51 @@ class GameAudio {
     }, 800);
   }
 
+  /** Weapon-specific shot envelope — pistol snap vs rifle buzz vs grenade thump. */
+  shotWeapon(weaponType: string, volume = 0.32): void {
+    if (!this.ctx || !this.master || this.muted || !this.unlocked) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.value = Math.min(0.5, volume);
+    out.connect(this.master);
+    switch (weaponType) {
+      case 'pistol':
+        this.noiseBurst(out, now, 0.07, 0.85);
+        this.tone(out, now, 900, 0.07, 'square', 0.5);
+        break;
+      case 'rifle':
+        this.tone(out, now, 220, 0.1, 'sawtooth', 0.5);
+        this.noiseBurst(out, now, 0.05, 0.4);
+        break;
+      case 'shotgun':
+        this.noiseBurst(out, now, 0.16, 0.9);
+        this.tone(out, now, 90, 0.18, 'sine', 0.5);
+        break;
+      case 'sniper':
+        this.noiseBurst(out, now, 0.15, 0.9);
+        this.tone(out, now, 110, 0.22, 'sawtooth', 0.4);
+        break;
+      case 'energy':
+        this.tone(out, now, 520, 0.1, 'sine', 0.4);
+        this.tone(out, now + 0.03, 780, 0.08, 'sine', 0.3);
+        break;
+      case 'throwable':
+        this.tone(out, now, 70, 0.18, 'sine', 0.5);
+        break;
+      default:
+        this.noiseBurst(out, now, 0.13, 0.75);
+        this.tone(out, now, 78, 0.16, 'triangle', 0.65);
+    }
+    window.setTimeout(() => {
+      try {
+        out.disconnect();
+      } catch {
+        /* ignore */
+      }
+    }, 800);
+  }
+
   /**
    * Procedural "voice" for cutscene subtitles — formant-ish blips paced
    * by word count. Not TTS; a cinematic radio stinger that feels spoken.
