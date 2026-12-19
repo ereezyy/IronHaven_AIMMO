@@ -66,7 +66,7 @@ import { DEATH_LOSS_FRACTION } from './deathPenalty';
 import MMOPlayer from './MMOPlayer';
 import CharacterModel from './CharacterModel';
 import MMOWorld from './MMOWorld';
-import CombatFeedback, { pushFire } from './CombatFeedback';
+import CombatFeedback, { pushFire, pushImpact } from './CombatFeedback';
 import AmbientVFX from './AmbientVFX';
 import MMOHUD from './MMOHUD';
 import MMOChat from './MMOChat';
@@ -1856,12 +1856,17 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       const headshot = landed && shot.headshot;
       if (weapon.weaponType !== 'melee' && weapon.weaponType !== 'throwable') {
         const from = originRef.current;
-        const end =
-          shot.impactPoint ??
-          new THREE.Vector3()
+        if (shot.impactPoint) {
+          pushFire(from, shot.impactPoint);
+          pushImpact(shot.impactPoint, true);
+        } else {
+          const wall = clearance(from, aimRef.current, weapon.range);
+          const end = new THREE.Vector3()
             .copy(from)
-            .addScaledVector(aimRef.current, weapon.range);
-        pushFire(from, end);
+            .addScaledVector(aimRef.current, wall);
+          pushFire(from, end);
+          if (wall < weapon.range) pushImpact(end, false);
+        }
       }
       if (headshot) gameAudio.play('hit', 0.5);
       else if (landed) gameAudio.play('hit', crit ? 0.35 : 0.22);
