@@ -2,9 +2,12 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
+  DAMAGE_NUMBER_MS,
   IMPACT_SPARK_MS,
   MUZZLE_LIGHT_DECAY_MS,
   TRACER_MS,
+  damageAlpha,
+  damageRise,
   tracerAlpha,
 } from '../game/feedback';
 
@@ -12,6 +15,7 @@ const TRACER_POOL = 16;
 const FLASH_POOL = 4;
 const SPARK_POOL = 64;
 const SPARKS_PER_IMPACT = 8;
+const DAMAGE_POOL = 12;
 
 interface FireEvent {
   from: THREE.Vector3;
@@ -61,6 +65,35 @@ interface Flash {
 interface Spark {
   line: THREE.Line;
   dir: THREE.Vector3;
+  atMs: number;
+  active: boolean;
+}
+
+interface DamageEvent {
+  point: THREE.Vector3;
+  value: number;
+  crit: boolean;
+  atMs: number;
+}
+
+const damageQueue: DamageEvent[] = [];
+
+/** Enqueue a floating damage number at the struck point. */
+export function pushDamage(
+  point: THREE.Vector3,
+  value: number,
+  crit: boolean
+): void {
+  damageQueue.push({ point: point.clone(), value, crit, atMs: performance.now() });
+}
+
+interface DamageNum {
+  sprite: THREE.Sprite;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  texture: THREE.CanvasTexture;
+  baseY: number;
+  crit: boolean;
   atMs: number;
   active: boolean;
 }
@@ -117,9 +150,41 @@ const CombatFeedback: React.FC = () => {
       }),
     []
   );
+  const damages = useMemo<DamageNum[]>(
+    () =>
+      Array.from({ length: DAMAGE_POOL }, () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d')!;
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+        });
+        const sprite = new THREE.Sprite(material);
+        sprite.renderOrder = 999;
+        sprite.visible = false;
+        return {
+          sprite,
+          canvas,
+          ctx,
+          texture,
+          baseY: 0,
+          crit: false,
+          atMs: 0,
+          active: false,
+        };
+      }),
+    []
+  );
   const nextTracer = useRef(0);
   const nextFlash = useRef(0);
   const nextSpark = useRef(0);
+  const nextDamage = useRef(0);
 
   useFrame(() => {
     const now = performance.now();
@@ -172,6 +237,30 @@ const CombatFeedback: React.FC = () => {
       }
     }
 
+    let de: DamageEvent | undefined;
+    while ((de = damageQueue.shift())) {
+      const d = damages[nextDamage.current % DAMAGE_POOL];
+      nextDamage.current++;
+      d.ctx.clearRect(0, 0, 128, 64);
+      d.ctx.font = 'bold 44px monospace';
+      d.ctx.textAlign = 'center';
+      d.ctx.textBaseline = 'middle';
+      d.ctx.strokeStyle = '#000000';
+      d.ctx.lineWidth = 6;
+      d.ctx.strokeText(String(de.value), 64, 32);
+      d.ctx.fillStyle = de.crit ? '#ffd24a' : '#ffffff';
+      d.ctx.fillText(String(de.value), 64, 32);
+      d.texture.needsUpdate = true;
+      d.baseY = de.point.y + 0.5;
+      d.crit = de.crit;
+      d.atMs = de.atMs;
+      d.active = true;
+      d.sprite.visible = true;
+      d.sprite.position.set(de.point.x, d.baseY, de.point.z);
+      const s = de.crit ? 1.4 : 1;
+      d.sprite.scale.set(1.2 * s, 0.6 * s, 1);
+    }
+
     for (const t of tracers) {
       if (!t.active) continue;
       const elapsed = now - t.atMs;
@@ -206,6 +295,19 @@ const CombatFeedback: React.FC = () => {
           1 - elapsed / IMPACT_SPARK_MS;
       }
     }
+    for (const d of damages) {
+      if (!d.active) continue;
+      const elapsed = now - d.atMs;
+      if (elapsed >= DAMAGE_NUMBER_MS) {
+        d.active = false;
+        d.sprite.visible = false;
+      } else {
+        d.sprite.position.y = d.baseY + damageRise(elapsed);
+        (d.sprite.material as THREE.SpriteMaterial).opacity = damageAlpha(
+          elapsed
+        );
+      }
+    }
   });
 
   return (
@@ -218,6 +320,9 @@ const CombatFeedback: React.FC = () => {
       ))}
       {sparks.map((s, i) => (
         <primitive key={`s-${i}`} object={s.line} />
+      ))}
+      {damages.map((d, i) => (
+        <primitive key={`d-${i}`} object={d.sprite} />
       ))}
     </>
   );

@@ -66,7 +66,11 @@ import { DEATH_LOSS_FRACTION } from './deathPenalty';
 import MMOPlayer from './MMOPlayer';
 import CharacterModel from './CharacterModel';
 import MMOWorld from './MMOWorld';
-import CombatFeedback, { pushFire, pushImpact } from './CombatFeedback';
+import CombatFeedback, {
+  pushDamage,
+  pushFire,
+  pushImpact,
+} from './CombatFeedback';
 import AmbientVFX from './AmbientVFX';
 import MMOHUD from './MMOHUD';
 import MMOChat from './MMOChat';
@@ -1859,6 +1863,11 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         if (shot.impactPoint) {
           pushFire(from, shot.impactPoint);
           pushImpact(shot.impactPoint, true);
+          pushDamage(
+            shot.impactPoint,
+            headshot ? Math.round(dmg * 2) : dmg,
+            crit
+          );
         } else {
           const wall = clearance(from, aimRef.current, weapon.range);
           const end = new THREE.Vector3()

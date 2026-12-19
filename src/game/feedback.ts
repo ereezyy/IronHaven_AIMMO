@@ -51,6 +51,25 @@ export function tracerAlpha(elapsedMs: number): number {
   return TRACER_ALPHA * Math.max(0, 1 - elapsedMs / TRACER_MS);
 }
 
+/** Floating damage numbers: rise 0.8 m over 0.6 s, fade in the last 0.2 s. */
+export const DAMAGE_NUMBER_MS = 600;
+export const DAMAGE_NUMBER_FADE_MS = 200;
+export const DAMAGE_NUMBER_RISE = 0.8;
+
+export function damageRise(elapsedMs: number): number {
+  return DAMAGE_NUMBER_RISE * Math.min(1, elapsedMs / DAMAGE_NUMBER_MS);
+}
+
+export function damageAlpha(elapsedMs: number): number {
+  const t = elapsedMs / DAMAGE_NUMBER_MS;
+  const fadeStart = 1 - DAMAGE_NUMBER_FADE_MS / DAMAGE_NUMBER_MS;
+  if (t < fadeStart) return 1;
+  return Math.max(
+    0,
+    1 - (t - fadeStart) / (DAMAGE_NUMBER_FADE_MS / DAMAGE_NUMBER_MS)
+  );
+}
+
 /** Muzzle flash sprite + point-light decay, milliseconds. */
 export const MUZZLE_FLASH_MS = 50;
 export const MUZZLE_LIGHT_DECAY_MS = 70;

@@ -4,9 +4,14 @@ import {
   recoilOffset,
   hitstopScale,
   tracerAlpha,
+  damageAlpha,
+  damageRise,
   HITSTOP_MS,
   HITSTOP_TIME_SCALE,
   TRACER_MS,
+  DAMAGE_NUMBER_MS,
+  DAMAGE_NUMBER_FADE_MS,
+  DAMAGE_NUMBER_RISE,
   MUZZLE_FLASH_MS,
   IMPACT_DECAL_FADE_MS,
 } from './feedback';
@@ -67,5 +72,25 @@ describe('timing constants', () => {
   it('muzzle flash and impact decal lifetimes match the spec', () => {
     expect(MUZZLE_FLASH_MS).toBe(50);
     expect(IMPACT_DECAL_FADE_MS).toBe(20_000);
+  });
+});
+
+describe('damage numbers', () => {
+  it('rises 0.8m over the full lifetime', () => {
+    expect(damageRise(0)).toBeCloseTo(0, 6);
+    expect(damageRise(DAMAGE_NUMBER_MS / 2)).toBeCloseTo(
+      DAMAGE_NUMBER_RISE * 0.5,
+      6
+    );
+    expect(damageRise(DAMAGE_NUMBER_MS)).toBeCloseTo(DAMAGE_NUMBER_RISE, 6);
+  });
+
+  it('stays opaque until the last 200ms, then fades to zero', () => {
+    expect(damageAlpha(0)).toBeCloseTo(1, 6);
+    expect(damageAlpha(DAMAGE_NUMBER_MS - DAMAGE_NUMBER_FADE_MS - 1)).toBeCloseTo(
+      1,
+      6
+    );
+    expect(damageAlpha(DAMAGE_NUMBER_MS)).toBeCloseTo(0, 6);
   });
 });
