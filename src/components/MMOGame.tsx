@@ -2286,9 +2286,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           >
             {SUPABASE_CONFIGURED && !isSupabaseRuntimeOffline()
               ? `${otherPlayers.length + 1} online`
-              : otherPlayers.length > 0
-                ? `${otherPlayers.length + 1} online · local`
-                : 'offline · ghosts'}
+              : 'offline · ghosts'}
           </span>
           {muted && <span className="text-neutral-500">muted</span>}
         </div>
