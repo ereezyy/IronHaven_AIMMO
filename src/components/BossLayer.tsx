@@ -19,11 +19,13 @@ export type BossAttackFn = import('../game/ballistics').Attack;
 interface BossLayerProps {
   playerPosRef: React.MutableRefObject<THREE.Vector3>;
   bossAttackApi: React.MutableRefObject<BossAttackFn | null>;
+  bossAliveRef?: React.MutableRefObject<boolean>;
 }
 
 const BossLayer: React.FC<BossLayerProps> = ({
   playerPosRef,
   bossAttackApi,
+  bossAliveRef,
 }) => {
   const bosses = useMemo(
     () => WORLD_BOSSES.map((d) => createBossRuntime(d)),
@@ -50,6 +52,8 @@ const BossLayer: React.FC<BossLayerProps> = ({
         g.scale.setScalar(b.mood === 'dead' ? 0.6 : 1.4);
       }
     }
+    if (bossAliveRef)
+      bossAliveRef.current = bosses.some((b) => b.mood !== 'dead');
 
     if (events.length) {
       let dmg = 0;

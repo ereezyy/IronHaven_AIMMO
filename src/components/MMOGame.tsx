@@ -89,6 +89,8 @@ import {
 } from '../game/physicsColliders';
 import { inputGate } from '../game/inputGate';
 import { recoilFor, recoilOffset } from '../game/feedback';
+import { musicState } from '../game/threat';
+import { music } from '../lib/music';
 import {
   attackCooldownMs,
   buildStreetObjectives,
@@ -748,6 +750,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const fishingRef = useRef(false);
   const [isFishing, setIsFishing] = useState(false);
   const bossAttackApi = useRef<BossAttackFn | null>(null);
+  const bossAliveRef = useRef(false);
   const huntAttackApi = useRef<HuntAttackFn | null>(null);
   const pvpChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(
     null
@@ -802,6 +805,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   // Unlock procedural audio after the first gesture (autoplay policy).
   useEffect(() => {
     const unlock = () => {
+      void music.unlock();
       void gameAudio.unlock().then(() => {
         if (gameAudio.isUnlocked()) setAudioNeedsUnlock(false);
       });
@@ -812,6 +816,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
     };
+  }, []);
+
+  // Adaptive score: poll the threat signal and drive the music state.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const aggro = npcBlipsRef.current.some((b) => b.hostile);
+      music.setState(musicState(bossAliveRef.current, aggro));
+    }, 500);
+    return () => window.clearInterval(id);
   }, []);
 
   // Track pointer lock for "click to resume" banner.
@@ -2101,6 +2114,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             <BossLayer
               playerPosRef={playerPosRef}
               bossAttackApi={bossAttackApi}
+              bossAliveRef={bossAliveRef}
             />
 
             <HuntLayer
