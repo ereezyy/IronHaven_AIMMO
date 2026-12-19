@@ -71,7 +71,7 @@ interface Spark {
 
 interface DamageEvent {
   point: THREE.Vector3;
-  value: number;
+  value: string | number;
   crit: boolean;
   atMs: number;
 }
@@ -81,10 +81,20 @@ const damageQueue: DamageEvent[] = [];
 /** Enqueue a floating damage number at the struck point. */
 export function pushDamage(
   point: THREE.Vector3,
-  value: number,
+  value: string | number,
   crit: boolean
 ): void {
   damageQueue.push({ point: point.clone(), value, crit, atMs: performance.now() });
+}
+
+/** Enqueue a gold "+$X" reward number at a world position (kill confirm). */
+export function pushMoney(x: number, y: number, z: number, amount: number): void {
+  damageQueue.push({
+    point: new THREE.Vector3(x, y, z),
+    value: `+$${amount}`,
+    crit: true,
+    atMs: performance.now(),
+  });
 }
 
 interface DamageNum {

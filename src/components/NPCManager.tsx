@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import CharacterModel from './CharacterModel';
 import { radialTexture } from './AmbientVFX';
+import { pushMoney } from './CombatFeedback';
 import { useGameStore } from '../store/gameState';
 import {
   Npc,
@@ -155,8 +156,13 @@ const NPCManager: React.FC<NPCManagerProps> = ({
           damageNpc(target, headshot ? Math.round(damage * 2) : damage, events);
           const killed = events.some((e) => e.kind === 'kill');
           // Kill → big, fast eruption; hit → small splatter.
-          if (killed) spawnBurst(target.x, 1.1, target.z, 34, 1.7);
-          else
+          if (killed) {
+            spawnBurst(target.x, 1.1, target.z, 34, 1.7);
+            const ke = events.find(
+              (e) => e.kind === 'kill'
+            ) as { money?: number } | undefined;
+            if (ke) pushMoney(target.x, 1.7, target.z, ke.money ?? 0);
+          } else
             spawnBurst(
               target.x,
               1.1,
