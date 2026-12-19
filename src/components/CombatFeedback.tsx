@@ -78,6 +78,21 @@ interface DamageEvent {
 
 const damageQueue: DamageEvent[] = [];
 
+interface ExplosionEvent {
+  point: THREE.Vector3;
+  atMs: number;
+}
+
+const explosionQueue: ExplosionEvent[] = [];
+
+/** Enqueue a grenade blast (flash + debris) at a world position. */
+export function pushExplosion(x: number, y: number, z: number): void {
+  explosionQueue.push({
+    point: new THREE.Vector3(x, y, z),
+    atMs: performance.now(),
+  });
+}
+
 /** Enqueue a floating damage number at the struck point. */
 export function pushDamage(
   point: THREE.Vector3,
@@ -269,6 +284,38 @@ const CombatFeedback: React.FC = () => {
       d.sprite.position.set(de.point.x, d.baseY, de.point.z);
       const s = de.crit ? 1.4 : 1;
       d.sprite.scale.set(1.2 * s, 0.6 * s, 1);
+    }
+
+    let ex: ExplosionEvent | undefined;
+    while ((ex = explosionQueue.shift())) {
+      for (let i = 0; i < 16; i++) {
+        const s = sparks[nextSpark.current % SPARK_POOL];
+        nextSpark.current++;
+        s.dir
+          .set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+          .normalize()
+          .multiplyScalar(0.6);
+        s.atMs = now;
+        s.active = true;
+        s.line.visible = true;
+        (s.line.material as THREE.LineBasicMaterial).color.set(0xffb066);
+        const pos = s.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+        pos.setXYZ(0, ex.point.x, ex.point.y, ex.point.z);
+        pos.setXYZ(
+          1,
+          ex.point.x + s.dir.x,
+          ex.point.y + s.dir.y,
+          ex.point.z + s.dir.z
+        );
+        pos.needsUpdate = true;
+      }
+      const f = flashes[nextFlash.current % FLASH_POOL];
+      nextFlash.current++;
+      f.light.position.copy(ex.point);
+      f.light.intensity = 8;
+      f.light.visible = true;
+      f.atMs = now;
+      f.active = true;
     }
 
     for (const t of tracers) {

@@ -5,6 +5,8 @@ import {
   damageNpc,
   npcColor,
   knockbackNpc,
+  radialFalloff,
+  explodeNpcs,
   type Npc,
   type NpcType,
   type NpcEvent,
@@ -53,6 +55,30 @@ describe('knockbackNpc', () => {
     knockbackNpc(n, 0, 0, 0.25);
     expect(Number.isFinite(n.x)).toBe(true);
     expect(Number.isFinite(n.z)).toBe(true);
+  });
+});
+
+describe('radialFalloff', () => {
+  it('is 1 at the centre, halves at mid-radius, 0 at the edge', () => {
+    expect(radialFalloff(0, 6)).toBe(1);
+    expect(radialFalloff(3, 6)).toBeCloseTo(0.5, 6);
+    expect(radialFalloff(6, 6)).toBe(0);
+    expect(radialFalloff(10, 6)).toBe(0);
+  });
+});
+
+describe('explodeNpcs', () => {
+  it('damages nearby npcs with falloff and spares those outside', () => {
+    const a = npcOf('civilian', { x: 0, z: 0 });
+    const b = npcOf('civilian', { x: 3, z: 0 });
+    const c = npcOf('civilian', { x: 10, z: 0 });
+    const b0 = b.health;
+    const c0 = c.health;
+    const events: NpcEvent[] = [];
+    explodeNpcs([a, b, c], 0, 0, 6, 100, events);
+    expect(a.mood).toBe('dead');
+    expect(b.health).toBe(b0 - 50);
+    expect(c.health).toBe(c0);
   });
 });
 

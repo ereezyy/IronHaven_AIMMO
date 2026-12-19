@@ -10,6 +10,7 @@ import {
   NpcEvent,
   createNpcs,
   damageNpc,
+  explodeNpcs,
   knockbackNpc,
   npcColor,
   tickNpc,
@@ -18,6 +19,12 @@ import {
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
 
 export type AttackFn = import('../game/ballistics').Attack;
+export type ExplosionFn = (
+  x: number,
+  z: number,
+  radius: number,
+  damage: number
+) => void;
 
 export interface NpcBlip {
   x: number;
@@ -32,6 +39,7 @@ interface NPCManagerProps {
   playerPosRef: React.MutableRefObject<THREE.Vector3>;
   onNearest: (npc: Npc | null) => void;
   attackApi: React.MutableRefObject<AttackFn | null>;
+  explosionApi: React.MutableRefObject<ExplosionFn | null>;
   /** Live minimap blips — written every frame, no React re-renders. */
   blipsRef?: React.MutableRefObject<NpcBlip[]>;
 }
@@ -42,6 +50,7 @@ const NPCManager: React.FC<NPCManagerProps> = ({
   playerPosRef,
   onNearest,
   attackApi,
+  explosionApi,
   blipsRef,
 }) => {
   const npcs = useMemo(() => createNpcs(count, seed), [count, seed]);
@@ -179,8 +188,14 @@ const NPCManager: React.FC<NPCManagerProps> = ({
         shot.offer(target.x, 1.15, target.z, 0.62, () => hit(false));
       }
     };
+    explosionApi.current = (x, z, radius, damage) => {
+      const events: NpcEvent[] = [];
+      explodeNpcs(npcs, x, z, radius, damage, events);
+      applyEvents(events);
+    };
     return () => {
       attackApi.current = null;
+      explosionApi.current = null;
     };
   }, [npcs, playerPosRef, attackApi]);
 

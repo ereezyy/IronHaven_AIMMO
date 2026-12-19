@@ -68,6 +68,7 @@ import CharacterModel from './CharacterModel';
 import MMOWorld from './MMOWorld';
 import CombatFeedback, {
   pushDamage,
+  pushExplosion,
   pushFire,
   pushImpact,
 } from './CombatFeedback';
@@ -153,7 +154,7 @@ import {
   WORLD_EVENTS,
 } from '../game/worldEvents';
 import { STARTER_WEAPON_ID } from './BlackMarket';
-import type { AttackFn } from './NPCManager';
+import type { AttackFn, ExplosionFn } from './NPCManager';
 import { gameAudio } from '../lib/gameAudio';
 import {
   aiConfigured,
@@ -630,6 +631,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const marketOpenRef = useRef(false);
   const economyOpenRef = useRef(false);
   const attackApi = useRef<AttackFn | null>(null);
+  const explosionApi = useRef<ExplosionFn | null>(null);
   const playerFlashApi = useRef<(() => void) | null>(null);
   const playerFireApi = useRef<(() => void) | null>(null);
   const cameraShake = useRef(0);
@@ -1783,6 +1785,17 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       refreshAmmo();
       lastAttack.current = now;
       recoilRef.current = { ...recoilFor(weapon.weaponType), startMs: now };
+      if (weapon.weaponType === 'throwable') {
+        const from = originRef.current;
+        const wall = clearance(from, aimRef.current, weapon.range);
+        const blast = new THREE.Vector3()
+          .copy(from)
+          .addScaledVector(aimRef.current, wall);
+        pushExplosion(blast.x, blast.y, blast.z);
+        explosionApi.current?.(blast.x, blast.z, 6, weapon.damage);
+        gameAudio.play('shot', 0.32);
+        return;
+      }
       const shot = new Shot(originRef.current, aimRef.current, weapon.range);
 
       // High-end damage pipeline: weapon → combat skill → passives → buffs → crit
@@ -1860,7 +1873,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       }
       const landed = shot.resolve();
       const headshot = landed && shot.headshot;
-      if (weapon.weaponType !== 'melee' && weapon.weaponType !== 'throwable') {
+      if (weapon.weaponType !== 'melee') {
         const from = originRef.current;
         if (shot.impactPoint) {
           pushFire(from, shot.impactPoint);
@@ -2031,6 +2044,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               playerPosRef={playerPosRef}
               onNearest={handleNearest}
               attackApi={attackApi}
+              explosionApi={explosionApi}
               blipsRef={npcBlipsRef}
             />
 

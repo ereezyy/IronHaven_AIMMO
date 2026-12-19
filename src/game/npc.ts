@@ -368,6 +368,31 @@ export function knockbackNpc(
   npc.z += (dz / len) * distance;
 }
 
+/** 1 at the blast centre, linear to 0 at `radius` and beyond. */
+export function radialFalloff(distance: number, radius: number): number {
+  if (distance >= radius) return 0;
+  return 1 - distance / radius;
+}
+
+/** Apply a radial blast to every living npc, with distance falloff. */
+export function explodeNpcs(
+  npcs: Npc[],
+  x: number,
+  z: number,
+  radius: number,
+  maxDamage: number,
+  events: NpcEvent[]
+): void {
+  for (const npc of npcs) {
+    if (npc.mood === 'dead') continue;
+    const dx = npc.x - x;
+    const dz = npc.z - z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    const dmg = Math.round(maxDamage * radialFalloff(dist, radius));
+    if (dmg > 0) damageNpc(npc, dmg, events);
+  }
+}
+
 export function npcColor(npc: Npc): string {
   if (npc.mood === 'dead') return '#3a3a3e';
   if (npc.hitFlash > 0.01) return '#e8554a';
