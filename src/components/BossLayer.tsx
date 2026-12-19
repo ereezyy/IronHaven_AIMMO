@@ -13,6 +13,7 @@ import {
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
 import { useGameStore } from '../store/gameState';
 import { gameAudio } from '../lib/gameAudio';
+import { triggerSlowmo } from '../game/feedback';
 
 export type BossAttackFn = import('../game/ballistics').Attack;
 
@@ -76,6 +77,7 @@ const BossLayer: React.FC<BossLayerProps> = ({
       for (const e of events) {
         if (e.kind === 'damage_player') dmg += e.amount || 0;
         if (e.kind === 'boss_kill') {
+          triggerSlowmo(400, 0.25);
           const s = useGameStore.getState();
           if (e.loot) s.applyBossLoot(e.loot);
           else

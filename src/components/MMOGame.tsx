@@ -653,6 +653,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     health: number;
     maxHealth: number;
   } | null>(null);
+  const [bossTitle, setBossTitle] = useState<string | null>(null);
+  const prevBossName = useRef<string | null>(null);
   const [deathPenalty, setDeathPenalty] = useState(0);
   const deathHandled = useRef(false);
   const isDead = gameStore.playerStats.health <= 0;
@@ -847,6 +849,18 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     const id = window.setInterval(() => setBossBar(bossInfoRef.current), 250);
     return () => window.clearInterval(id);
   }, []);
+
+  // Slam the boss title once when a boss first aggros.
+  useEffect(() => {
+    const name = bossBar?.name ?? null;
+    if (name && name !== prevBossName.current) {
+      setBossTitle(name);
+      const t = window.setTimeout(() => setBossTitle(null), 2200);
+      prevBossName.current = name;
+      return () => window.clearTimeout(t);
+    }
+    if (!name) prevBossName.current = null;
+  }, [bossBar]);
 
   // Track pointer lock for "click to resume" banner.
   useEffect(() => {
@@ -2901,6 +2915,18 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           <div className="mt-1 text-[10px] tracking-[0.2em] uppercase text-neutral-400">
             +skill points · press k · max vitality up
           </div>
+        </div>
+      )}
+
+      {bossTitle && (
+        <div
+          className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 z-40 font-mono text-4xl tracking-[0.25em] uppercase animate-slide-in"
+          style={{
+            color: '#a855f7',
+            textShadow: '0 0 24px rgba(168,85,247,0.6)',
+          }}
+        >
+          {bossTitle}
         </div>
       )}
 

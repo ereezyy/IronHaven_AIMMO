@@ -41,9 +41,24 @@ export function triggerHitstop(now = performance.now()): void {
   hitstopUntil = now + HITSTOP_MS;
 }
 
-/** Multiplier for frame deltas: 0.08 inside the window, 1 outside. */
+let slowmoUntil = 0;
+let slowmoScale = 1;
+
+/** Longer, milder slow-mo (boss death), holding a custom scale for `ms`. */
+export function triggerSlowmo(
+  ms: number,
+  scale: number,
+  now = performance.now()
+): void {
+  slowmoUntil = now + ms;
+  slowmoScale = scale;
+}
+
+/** Multiplier for frame deltas: hitstop → slow-mo → real time. */
 export function frameTimeScale(now = performance.now()): number {
-  return now < hitstopUntil ? HITSTOP_TIME_SCALE : 1;
+  if (now < hitstopUntil) return HITSTOP_TIME_SCALE;
+  if (now < slowmoUntil) return slowmoScale;
+  return 1;
 }
 
 /** Remaining camera kick at `elapsedMs` since the shot. */

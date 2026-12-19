@@ -8,6 +8,7 @@ import {
   damageRise,
   triggerHitstop,
   frameTimeScale,
+  triggerSlowmo,
   HITSTOP_MS,
   HITSTOP_TIME_SCALE,
   TRACER_MS,
@@ -105,5 +106,13 @@ describe('hitstop', () => {
     expect(frameTimeScale(t0 + 44)).toBe(HITSTOP_TIME_SCALE);
     expect(frameTimeScale(t0 + 45)).toBe(1);
     expect(frameTimeScale(t0 + 1000)).toBe(1);
+  });
+
+  it('slow-mo holds a custom time-scale for a custom window', () => {
+    const t0 = 5000;
+    triggerSlowmo(400, 0.25, t0);
+    expect(frameTimeScale(t0)).toBeCloseTo(0.25, 6);
+    expect(frameTimeScale(t0 + 399)).toBeCloseTo(0.25, 6);
+    expect(frameTimeScale(t0 + 400)).toBe(1);
   });
 });
