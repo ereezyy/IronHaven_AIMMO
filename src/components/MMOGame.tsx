@@ -648,6 +648,11 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [hitVignette, setHitVignette] = useState(false);
   const lowHealth =
     gameStore.playerStats.health > 0 && gameStore.playerStats.health <= 30;
+  const [bossBar, setBossBar] = useState<{
+    name: string;
+    health: number;
+    maxHealth: number;
+  } | null>(null);
   const [deathPenalty, setDeathPenalty] = useState(0);
   const deathHandled = useRef(false);
   const isDead = gameStore.playerStats.health <= 0;
@@ -756,6 +761,11 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [isFishing, setIsFishing] = useState(false);
   const bossAttackApi = useRef<BossAttackFn | null>(null);
   const bossAliveRef = useRef(false);
+  const bossInfoRef = useRef<{
+    name: string;
+    health: number;
+    maxHealth: number;
+  } | null>(null);
   const huntAttackApi = useRef<HuntAttackFn | null>(null);
   const pvpChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(
     null
@@ -829,6 +839,12 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       const aggro = npcBlipsRef.current.some((b) => b.hostile);
       music.setState(musicState(bossAliveRef.current, aggro));
     }, 500);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Boss HP bar (top-centre) driven by the live boss state.
+  useEffect(() => {
+    const id = window.setInterval(() => setBossBar(bossInfoRef.current), 250);
     return () => window.clearInterval(id);
   }, []);
 
@@ -2126,6 +2142,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               playerPosRef={playerPosRef}
               bossAttackApi={bossAttackApi}
               bossAliveRef={bossAliveRef}
+              bossInfoRef={bossInfoRef}
             />
 
             <HuntLayer
@@ -2883,6 +2900,26 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           </div>
           <div className="mt-1 text-[10px] tracking-[0.2em] uppercase text-neutral-400">
             +skill points · press k · max vitality up
+          </div>
+        </div>
+      )}
+
+      {bossBar && (
+        <div className="pointer-events-none absolute top-8 left-1/2 -translate-x-1/2 z-30 font-mono w-[420px]">
+          <div
+            className="text-center text-[13px] tracking-[0.3em] uppercase"
+            style={{ color: '#a855f7' }}
+          >
+            {bossBar.name}
+          </div>
+          <div className="h-1.5 bg-[#1a1c1f] mt-1">
+            <div
+              className="h-full transition-all duration-300"
+              style={{
+                width: `${(bossBar.health / bossBar.maxHealth) * 100}%`,
+                background: '#a855f7',
+              }}
+            />
           </div>
         </div>
       )}

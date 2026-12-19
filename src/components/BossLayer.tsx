@@ -20,12 +20,18 @@ interface BossLayerProps {
   playerPosRef: React.MutableRefObject<THREE.Vector3>;
   bossAttackApi: React.MutableRefObject<BossAttackFn | null>;
   bossAliveRef?: React.MutableRefObject<boolean>;
+  bossInfoRef?: React.MutableRefObject<{
+    name: string;
+    health: number;
+    maxHealth: number;
+  } | null>;
 }
 
 const BossLayer: React.FC<BossLayerProps> = ({
   playerPosRef,
   bossAttackApi,
   bossAliveRef,
+  bossInfoRef,
 }) => {
   const bosses = useMemo(
     () => WORLD_BOSSES.map((d) => createBossRuntime(d)),
@@ -54,6 +60,16 @@ const BossLayer: React.FC<BossLayerProps> = ({
     }
     if (bossAliveRef)
       bossAliveRef.current = bosses.some((b) => b.mood !== 'dead');
+    if (bossInfoRef) {
+      const aliveBoss = bosses.find((b) => b.mood !== 'dead');
+      bossInfoRef.current = aliveBoss
+        ? {
+            name: aliveBoss.def.name,
+            health: aliveBoss.health,
+            maxHealth: aliveBoss.def.maxHealth,
+          }
+        : null;
+    }
 
     if (events.length) {
       let dmg = 0;
