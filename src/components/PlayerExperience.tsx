@@ -11,7 +11,6 @@ import {
   loadControlsPinned,
   markDailySplashSeen,
   saveControlsPinned,
-  shouldShowDailySplash,
   wantedCoolOffHint,
   type SessionNotice,
 } from '../lib/playerExperience';
@@ -406,18 +405,7 @@ export function usePinnedControls(): [boolean, (v: boolean) => void] {
   return [pinned, set];
 }
 
-export function useShouldDailySplash(ready: boolean): [boolean, () => void] {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!ready) return;
-    if (shouldShowDailySplash()) {
-      const t = window.setTimeout(() => setOpen(true), 2200);
-      return () => window.clearTimeout(t);
-    }
-  }, [ready]);
-  const dismiss = () => {
-    markDailySplashSeen();
-    setOpen(false);
-  };
-  return [open, dismiss];
+export function useShouldDailySplash(_ready: boolean): [boolean, () => void] {
+  // The Daily Board is a world prompt (L key), never an auto-open splash.
+  return [false, () => {}];
 }
