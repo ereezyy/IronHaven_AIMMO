@@ -75,6 +75,7 @@ import CombatFeedback, {
 import Spire from './Spire';
 import FogByZone from './FogByZone';
 import NeonSigns from './NeonSigns';
+import StreetAtmosphere from './StreetAtmosphere';
 import AmbientVFX from './AmbientVFX';
 import MMOHUD from './MMOHUD';
 import MMOChat from './MMOChat';
@@ -2034,6 +2035,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             <Spire />
             <FogByZone playerPosRef={playerPosRef} />
             <NeonSigns />
+            {gfxTier !== 'safe' && <StreetAtmosphere />}
 
             <MMOWorld light={lightweight} />
 
