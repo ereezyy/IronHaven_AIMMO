@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import {
   EffectComposer,
@@ -243,6 +243,16 @@ const OpeningCinematic: React.FC<OpeningCinematicProps> = ({ onComplete }) => {
   const [done, setDone] = useState(false);
   const [camPush] = useState(0.32);
 
+  useEffect(() => {
+    const skip = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      setDone(true);
+      onComplete();
+    };
+    window.addEventListener('keydown', skip);
+    return () => window.removeEventListener('keydown', skip);
+  }, [onComplete]);
+
   if (done) return null;
 
   return (
@@ -324,6 +334,9 @@ const OpeningCinematic: React.FC<OpeningCinematicProps> = ({ onComplete }) => {
         }}
         zIndex={20}
       />
+      <div className="absolute bottom-4 right-4 z-30 font-mono text-[11px] tracking-[0.2em] uppercase text-neutral-500">
+        press any key to skip
+      </div>
     </div>
   );
 };
