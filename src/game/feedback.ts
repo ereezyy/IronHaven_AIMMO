@@ -1,0 +1,63 @@
+// Pure combat-feedback timing and tuning (Badass Pass, Phase 2 — gun feel).
+// No three.js, no React: the pooled render layer in CombatFeedback.tsx
+// consumes these, and vitest locks the numbers in.
+
+export interface RecoilSpec {
+  /** Camera pitch kick in radians. */
+  pitch: number;
+  /** Camera roll kick in radians. */
+  roll: number;
+  /** Time for the kick to fully recover, in milliseconds. */
+  recoverMs: number;
+}
+
+const DEG = Math.PI / 180;
+
+const RECOIL: Record<string, RecoilSpec> = {
+  pistol: { pitch: 0.9 * DEG, roll: 0.25 * DEG, recoverMs: 90 },
+  rifle: { pitch: 0.55 * DEG, roll: 0.2 * DEG, recoverMs: 70 },
+};
+
+const DEFAULT_RECOIL = RECOIL.pistol;
+
+/** Per-weapon recoil; unknown weapons fall back to the pistol feel. */
+export function recoilFor(weaponType: string): RecoilSpec {
+  return RECOIL[weaponType] ?? DEFAULT_RECOIL;
+}
+
+/** Hitstop: local time-scale drops to this for a kill-only pause. */
+export const HITSTOP_TIME_SCALE = 0.08;
+export const HITSTOP_MS = 45;
+
+/** Time-scale for the hitstop window (1 = real time outside the window). */
+export function hitstopScale(elapsedMs: number): number {
+  return elapsedMs < HITSTOP_MS ? HITSTOP_TIME_SCALE : 1;
+}
+
+/** Remaining camera kick at `elapsedMs` since the shot. */
+export function recoilOffset(
+  spec: RecoilSpec,
+  elapsedMs: number
+): { pitch: number; roll: number } {
+  const t = Math.max(0, 1 - elapsedMs / spec.recoverMs);
+  return { pitch: spec.pitch * t, roll: spec.roll * t };
+}
+
+/** Tracer lifetime and starting alpha (fades to 0 over the lifetime). */
+export const TRACER_MS = 75;
+export const TRACER_ALPHA = 0.9;
+
+export function tracerAlpha(elapsedMs: number): number {
+  return TRACER_ALPHA * Math.max(0, 1 - elapsedMs / TRACER_MS);
+}
+
+/** Muzzle flash sprite + point-light decay, milliseconds. */
+export const MUZZLE_FLASH_MS = 50;
+export const MUZZLE_LIGHT_DECAY_MS = 70;
+
+/** Hitmarker tick duration; headshots use the same window, different colour. */
+export const HITMARKER_MS = 120;
+
+/** Impact spark + scorch-decal lifetimes. */
+export const IMPACT_SPARK_MS = 150;
+export const IMPACT_DECAL_FADE_MS = 20_000;

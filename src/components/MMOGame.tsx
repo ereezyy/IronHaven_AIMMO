@@ -82,6 +82,7 @@ import {
   vehicleColliderSpecs,
 } from '../game/physicsColliders';
 import { inputGate } from '../game/inputGate';
+import { recoilFor, recoilOffset } from '../game/feedback';
 import {
   attackCooldownMs,
   buildStreetObjectives,
@@ -361,7 +362,21 @@ const ThirdPersonCamera: React.FC<{
   aimRef: React.MutableRefObject<THREE.Vector3>;
   originRef: React.MutableRefObject<THREE.Vector3>;
   shakeRef: React.MutableRefObject<number>;
-}> = ({ targetRef, rotationRef, pitchRef, aimRef, originRef, shakeRef }) => {
+  recoilRef: React.MutableRefObject<{
+    pitch: number;
+    roll: number;
+    recoverMs: number;
+    startMs: number;
+  }>;
+}> = ({
+  targetRef,
+  rotationRef,
+  pitchRef,
+  aimRef,
+  originRef,
+  shakeRef,
+  recoilRef,
+}) => {
   const { camera } = useThree();
   const [, getKeys] = useKeyboardControls();
   const distance = useRef(3.8);
@@ -397,7 +412,12 @@ const ThirdPersonCamera: React.FC<{
     if (shoulderPressed && !prevShoulder.current) shoulderSign.current *= -1;
     prevShoulder.current = shoulderPressed;
 
-    const pitch = pitchRef.current - 0.045;
+    const recoil = recoilRef.current;
+    const recoilPitch =
+      recoil.recoverMs > 0
+        ? recoilOffset(recoil, performance.now() - recoil.startMs).pitch
+        : 0;
+    const pitch = pitchRef.current - 0.045 + recoilPitch;
     const cos = Math.cos(pitch);
     const aim = aimRef.current.set(
       -Math.sin(rot) * cos,
@@ -580,6 +600,12 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const playerPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1, 0));
   const playerRotRef = useRef(0);
   const pitchRef = useRef(0);
+  const recoilRef = useRef<{
+    pitch: number;
+    roll: number;
+    recoverMs: number;
+    startMs: number;
+  }>({ pitch: 0, roll: 0, recoverMs: 0, startMs: 0 });
   const aimRef = useRef(new THREE.Vector3(0, 0, -1));
   const originRef = useRef(new THREE.Vector3());
   const lastBroadcast = useRef(0);
@@ -1748,6 +1774,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       if (!mags.fire(weapon)) return;
       refreshAmmo();
       lastAttack.current = now;
+      recoilRef.current = { ...recoilFor(weapon.weaponType), startMs: now };
       const shot = new Shot(originRef.current, aimRef.current, weapon.range);
 
       // High-end damage pipeline: weapon → combat skill → passives → buffs → crit
@@ -2031,6 +2058,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               aimRef={aimRef}
               originRef={originRef}
               shakeRef={cameraShake}
+              recoilRef={recoilRef}
             />
 
             {/* Compile every shader / upload every texture during the load
