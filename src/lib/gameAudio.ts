@@ -191,6 +191,24 @@ class GameAudio {
     }, 800);
   }
 
+  /** Single low-HP heartbeat (lub-dub). Call on a 1s timer while hurt. */
+  heartbeat(volume = 0.26): void {
+    if (!this.ctx || !this.master || this.muted || !this.unlocked) return;
+    const now = this.ctx.currentTime;
+    const out = this.ctx.createGain();
+    out.gain.value = Math.min(0.5, volume);
+    out.connect(this.master);
+    this.tone(out, now, 55, 0.12, 'sine', 0.6);
+    this.tone(out, now + 0.15, 45, 0.1, 'sine', 0.5);
+    window.setTimeout(() => {
+      try {
+        out.disconnect();
+      } catch {
+        /* ignore */
+      }
+    }, 600);
+  }
+
   /**
    * Procedural "voice" for cutscene subtitles — formant-ish blips paced
    * by word count. Not TTS; a cinematic radio stinger that feels spoken.

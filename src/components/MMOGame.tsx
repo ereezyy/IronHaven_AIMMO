@@ -639,6 +639,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const prevHealth = useRef(gameStore.playerStats.health);
   const vignetteTimer = useRef<number | null>(null);
   const [hitVignette, setHitVignette] = useState(false);
+  const lowHealth =
+    gameStore.playerStats.health > 0 && gameStore.playerStats.health <= 30;
   const [deathPenalty, setDeathPenalty] = useState(0);
   const deathHandled = useRef(false);
   const isDead = gameStore.playerStats.health <= 0;
@@ -1170,6 +1172,13 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       );
     }
   }, [gameStore.playerStats.health]);
+
+  // Low-HP heartbeat loop (60 BPM) while hurt but alive.
+  useEffect(() => {
+    if (!lowHealth) return;
+    const id = window.setInterval(() => gameAudio.heartbeat(0.26), 1000);
+    return () => window.clearInterval(id);
+  }, [lowHealth]);
 
   // Kill stinger when session kill count ticks up.
   useEffect(() => {
@@ -2864,6 +2873,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             'radial-gradient(circle, transparent 45%, rgba(192,58,48,0.55) 100%)',
         }}
       />
+      {lowHealth && (
+        <div
+          className="pointer-events-none absolute inset-0 z-30 animate-pulse"
+          style={{
+            background:
+              'radial-gradient(circle, transparent 40%, rgba(192,58,48,0.6) 100%)',
+          }}
+        />
+      )}
 
       {isDead && !activeCutscene && (
         <div
