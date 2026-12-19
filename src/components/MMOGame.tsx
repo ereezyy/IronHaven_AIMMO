@@ -373,6 +373,7 @@ const ThirdPersonCamera: React.FC<{
     recoverMs: number;
     startMs: number;
   }>;
+  speedRef: React.MutableRefObject<number>;
 }> = ({
   targetRef,
   rotationRef,
@@ -381,6 +382,7 @@ const ThirdPersonCamera: React.FC<{
   originRef,
   shakeRef,
   recoilRef,
+  speedRef,
 }) => {
   const { camera } = useThree();
   const [, getKeys] = useKeyboardControls();
@@ -462,10 +464,9 @@ const ThirdPersonCamera: React.FC<{
     look.current.copy(ideal.current).addScaledVector(aim, 8);
     camera.lookAt(look.current);
 
-    // Sprint widens the FOV for a sense of speed.
-    const sprinting = getKeys().sprint;
-    const targetFov = sprinting ? 82 : 75;
-    fov.current += (targetFov - fov.current) * Math.min(1, delta * 8);
+    // Sprint widens the FOV from actual ground speed, not key state.
+    const targetFov = 75 + Math.min(1, speedRef.current / 10) * 5;
+    fov.current += (targetFov - fov.current) * Math.min(1, delta * 4);
     const perspective = camera as THREE.PerspectiveCamera;
     perspective.fov = fov.current;
     perspective.updateProjectionMatrix();
@@ -632,6 +633,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const playerFlashApi = useRef<(() => void) | null>(null);
   const playerFireApi = useRef<(() => void) | null>(null);
   const cameraShake = useRef(0);
+  const playerSpeedRef = useRef(0);
   const prevHealth = useRef(gameStore.playerStats.health);
   const vignetteTimer = useRef<number | null>(null);
   const [hitVignette, setHitVignette] = useState(false);
@@ -2010,6 +2012,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
                 flashApi={playerFlashApi}
                 fireApi={playerFireApi}
                 staminaRef={staminaRef}
+                speedOutRef={playerSpeedRef}
                 tint={gameStore.character.appearance.tint}
                 accent={gameStore.character.appearance.accent}
                 accent2={gameStore.character.appearance.accent2}
@@ -2095,6 +2098,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               originRef={originRef}
               shakeRef={cameraShake}
               recoilRef={recoilRef}
+              speedRef={playerSpeedRef}
             />
 
             {/* Compile every shader / upload every texture during the load

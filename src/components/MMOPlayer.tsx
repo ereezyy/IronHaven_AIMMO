@@ -31,6 +31,8 @@ interface MMOPlayerProps {
   fireApi?: React.MutableRefObject<(() => void) | null>;
   /** Live stamina written every frame for the HUD (no React re-render). */
   staminaRef?: React.MutableRefObject<number>;
+  /** Live ground speed written every frame (FOV / feedback). */
+  speedOutRef?: React.MutableRefObject<number>;
   tint?: string;
   accent?: string;
   accent2?: string;
@@ -56,6 +58,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   flashApi,
   fireApi,
   staminaRef,
+  speedOutRef,
   tint = '#d4d5d8',
   accent = '#c03a30',
   accent2 = '#2b2f36',
@@ -467,6 +470,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     speedRef.current = Math.sqrt(
       newVelocity.x * newVelocity.x + newVelocity.z * newVelocity.z
     );
+    if (speedOutRef) speedOutRef.current = speedRef.current;
 
     // Procedural footsteps — free Web Audio, rate-limited inside gameAudio.
     if (grounded.current) gameAudio.footstep(speedRef.current);
