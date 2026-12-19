@@ -10,6 +10,7 @@ import {
   NpcEvent,
   createNpcs,
   damageNpc,
+  knockbackNpc,
   npcColor,
   tickNpc,
   TALK_RANGE,
@@ -154,6 +155,7 @@ const NPCManager: React.FC<NPCManagerProps> = ({
         const hit = (headshot: boolean) => {
           const events: NpcEvent[] = [];
           damageNpc(target, headshot ? Math.round(damage * 2) : damage, events);
+          knockbackNpc(target, playerPosRef.current.x, playerPosRef.current.z, 0.25);
           const killed = events.some((e) => e.kind === 'kill');
           // Kill → big, fast eruption; hit → small splatter.
           if (killed) {

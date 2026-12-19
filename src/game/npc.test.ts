@@ -4,6 +4,7 @@ import {
   tickNpc,
   damageNpc,
   npcColor,
+  knockbackNpc,
   type Npc,
   type NpcType,
   type NpcEvent,
@@ -38,6 +39,22 @@ function npcOf(
   npc.z = at.z;
   return npc;
 }
+
+describe('knockbackNpc', () => {
+  it('shoves the npc away from the shot origin', () => {
+    const n = npcOf('civilian', { x: 10, z: 0 });
+    knockbackNpc(n, 0, 0, 0.25);
+    expect(n.x).toBeCloseTo(10.25, 6);
+    expect(n.z).toBeCloseTo(0, 6);
+  });
+
+  it('stays finite when the npc is at the shot origin', () => {
+    const n = npcOf('civilian', { x: 0, z: 0 });
+    knockbackNpc(n, 0, 0, 0.25);
+    expect(Number.isFinite(n.x)).toBe(true);
+    expect(Number.isFinite(n.z)).toBe(true);
+  });
+});
 
 describe('createNpcs', () => {
   it('is deterministic for a given seed', () => {

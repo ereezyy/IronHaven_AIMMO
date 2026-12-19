@@ -354,6 +354,20 @@ export function damageNpc(npc: Npc, amount: number, events: NpcEvent[]): void {
   }
 }
 
+/** Shove an npc `distance` metres directly away from a world point. */
+export function knockbackNpc(
+  npc: Npc,
+  fromX: number,
+  fromZ: number,
+  distance: number
+): void {
+  const dx = npc.x - fromX;
+  const dz = npc.z - fromZ;
+  const len = Math.sqrt(dx * dx + dz * dz) || 1;
+  npc.x += (dx / len) * distance;
+  npc.z += (dz / len) * distance;
+}
+
 export function npcColor(npc: Npc): string {
   if (npc.mood === 'dead') return '#3a3a3e';
   if (npc.hitFlash > 0.01) return '#e8554a';
