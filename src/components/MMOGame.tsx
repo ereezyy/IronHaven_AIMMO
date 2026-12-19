@@ -1584,7 +1584,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         leaderboardOpenRef.current ||
         cutsceneRef.current ||
         Boolean(pendingBrief) ||
-        controlsOpen ||
         shopOpen ||
         safehouseOpenRef.current ||
         gfxOpenRef.current ||
