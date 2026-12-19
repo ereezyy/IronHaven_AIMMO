@@ -2303,7 +2303,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         }
         experience={levelFromXp(gameStore.playerStats.xp || 0).xpIntoLevel}
         maxExperience={levelFromXp(gameStore.playerStats.xp || 0).xpForLevel}
-        playersOnline={otherPlayers.length > 0 ? otherPlayers.length + 1 : 1}
         money={gameStore.playerStats.money}
         reputation={gameStore.playerStats.reputation}
         wanted={gameStore.playerStats.wanted}

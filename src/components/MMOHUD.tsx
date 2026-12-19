@@ -21,7 +21,6 @@ interface MMOHUDProps {
   level: number;
   experience: number;
   maxExperience: number;
-  playersOnline: number;
   money: number;
   reputation: number;
   wanted: number;
@@ -213,7 +212,6 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
   level,
   experience,
   maxExperience,
-  playersOnline,
   money,
   reputation,
   wanted,
@@ -333,7 +331,6 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
             <span className="text-[13px] tracking-[0.2em] uppercase text-neutral-200">
               level <span style={{ color: '#c03a30' }}>{level}</span>
             </span>
-            <span className={LABEL}>{playersOnline} online</span>
           </div>
 
           <div className="space-y-3">
