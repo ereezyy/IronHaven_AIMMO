@@ -72,6 +72,8 @@ import CombatFeedback, {
   pushFire,
   pushImpact,
 } from './CombatFeedback';
+import Spire from './Spire';
+import FogByZone from './FogByZone';
 import AmbientVFX from './AmbientVFX';
 import MMOHUD from './MMOHUD';
 import MMOChat from './MMOChat';
@@ -2027,6 +2029,9 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               opacity={0.5}
               color="#ffb066"
             />
+
+            <Spire />
+            <FogByZone playerPosRef={playerPosRef} />
 
             <MMOWorld light={lightweight} />
 
