@@ -66,6 +66,7 @@ import { DEATH_LOSS_FRACTION } from './deathPenalty';
 import MMOPlayer from './MMOPlayer';
 import CharacterModel from './CharacterModel';
 import MMOWorld from './MMOWorld';
+import CombatFeedback, { pushFire } from './CombatFeedback';
 import AmbientVFX from './AmbientVFX';
 import MMOHUD from './MMOHUD';
 import MMOChat from './MMOChat';
@@ -691,6 +692,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [, refreshAmmo] = React.useReducer((n: number) => n + 1, 0);
   const reloadTimer = useRef<number>();
   const reticle = useRef<HTMLDivElement>(null);
+  const hitmarker = useRef<HTMLDivElement>(null);
   useEffect(() => {
     return () => {
       window.clearTimeout(reloadTimer.current);
@@ -1852,6 +1854,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       }
       const landed = shot.resolve();
       const headshot = landed && shot.headshot;
+      if (weapon.weaponType !== 'melee' && weapon.weaponType !== 'throwable') {
+        const from = originRef.current;
+        const end =
+          shot.impactPoint ??
+          new THREE.Vector3()
+            .copy(from)
+            .addScaledVector(aimRef.current, weapon.range);
+        pushFire(from, end);
+      }
       if (headshot) gameAudio.play('hit', 0.5);
       else if (landed) gameAudio.play('hit', crit ? 0.35 : 0.22);
       reticle.current?.animate(
@@ -1864,6 +1875,16 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         ],
         { duration: headshot ? 260 : 220 }
       );
+      if (landed) {
+        // Four ticks for 120 ms; gold on a headshot.
+        hitmarker.current?.animate(
+          [
+            { opacity: 1, color: headshot ? '#ffd24a' : '#ffffff' },
+            { opacity: 0, color: headshot ? '#ffd24a' : '#ffffff' },
+          ],
+          { duration: 120 }
+        );
+      }
     };
 
     window.addEventListener('keydown', handleKey);
@@ -1960,6 +1981,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             {/* Sprite atmosphere: rain, steam vents, crowd silhouettes,
                 patrol drones. */}
             {gfxTier !== 'safe' && <AmbientVFX playerPosRef={playerPosRef} />}
+            {gfxTier !== 'safe' && <CombatFeedback />}
 
             {/* Rapier world: kinematic player capsule vs fixed ground +
                 building cuboids. timeStep="vary" keeps physics in lockstep
@@ -2152,6 +2174,17 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             >
               <path d="M1 13h6m12 0h6M13 1v6m0 12v6" />
               <circle cx="13" cy="13" r="1" />
+            </svg>
+          </div>
+          <div ref={hitmarker} className="absolute opacity-0">
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 26 26"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M6 6l4 4M20 6l-4 4M6 20l4-4M20 20l-4-4" />
             </svg>
           </div>
           {gun.maxAmmo > 0 && gun.weaponType !== 'consumable' && (

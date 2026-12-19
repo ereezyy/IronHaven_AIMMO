@@ -34,6 +34,7 @@ export class Shot {
   private distance = Infinity;
   private impact?: () => void;
   private head = false;
+  private hit?: Vector3;
   constructor(
     private origin: Vector3,
     private aim: Vector3,
@@ -60,6 +61,7 @@ export class Shot {
     this.distance = depth;
     this.impact = hit;
     this.head = headshot;
+    this.hit = new Vector3(x, y, z);
   }
   resolve() {
     if (!this.impact) return false;
@@ -69,6 +71,10 @@ export class Shot {
   }
   get headshot() {
     return this.head;
+  }
+  /** World-space point the shot struck, when it landed. */
+  get impactPoint() {
+    return this.hit;
   }
 }
 
