@@ -5,6 +5,7 @@ import CharacterModel from './CharacterModel';
 import { radialTexture } from './AmbientVFX';
 import { pushMoney } from './CombatFeedback';
 import { triggerHitstop } from '../game/feedback';
+import { gameAudio } from '../lib/gameAudio';
 import { useGameStore } from '../store/gameState';
 import {
   Npc,
@@ -174,7 +175,10 @@ const NPCManager: React.FC<NPCManagerProps> = ({
             const ke = events.find(
               (e) => e.kind === 'kill'
             ) as { money?: number } | undefined;
-            if (ke) pushMoney(target.x, 1.7, target.z, ke.money ?? 0);
+            if (ke) {
+              pushMoney(target.x, 1.7, target.z, ke.money ?? 0);
+              gameAudio.play('cash', 0.2);
+            }
           } else
             spawnBurst(
               target.x,

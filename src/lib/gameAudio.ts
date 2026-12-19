@@ -14,7 +14,13 @@ type SoundName =
   | 'death'
   | 'siren'
   | 'stinger'
-  | 'jump';
+  | 'jump'
+  | 'cash'
+  | 'landing'
+  | 'shell'
+  | 'levelUp'
+  | 'bossRoar'
+  | 'heatAlarm';
 
 export type VoiceTone = 'system' | 'director' | 'street' | 'hostile' | 'warm';
 
@@ -138,6 +144,29 @@ class GameAudio {
       case 'jump':
         this.noiseBurst(out, now, 0.09, 0.16);
         this.tone(out, now, 150, 0.09, 'sine', 0.1);
+        break;
+      case 'cash':
+        this.tone(out, now, 988, 0.06, 'sine', 0.2);
+        this.tone(out, now + 0.06, 1319, 0.12, 'sine', 0.16);
+        break;
+      case 'landing':
+        this.tone(out, now, 80, 0.1, 'sine', 0.3);
+        this.noiseBurst(out, now, 0.06, 0.2);
+        break;
+      case 'shell':
+        this.tone(out, now, 1800, 0.05, 'triangle', 0.12);
+        break;
+      case 'levelUp':
+        this.tone(out, now, 523, 0.08, 'sine', 0.16);
+        this.tone(out, now + 0.08, 659, 0.08, 'sine', 0.16);
+        this.tone(out, now + 0.16, 784, 0.14, 'sine', 0.16);
+        break;
+      case 'bossRoar':
+        this.tone(out, now, 120, 0.4, 'sawtooth', 0.3);
+        this.tone(out, now, 60, 0.5, 'sine', 0.3);
+        break;
+      case 'heatAlarm':
+        this.sirenBlip(out, now);
         break;
     }
 

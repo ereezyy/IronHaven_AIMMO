@@ -1205,7 +1205,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     const lv = gameStore.playerStats.level;
     if (lv > prevLevel.current) {
       setLevelUpFlash(lv);
-      gameAudio.play('market', 0.4);
+      gameAudio.play('levelUp', 0.32);
       if (districtDropDone.current && !cutsceneRef.current) {
         cutsceneRef.current = true;
         setActiveCutscene(levelUpCutscene(lv));
