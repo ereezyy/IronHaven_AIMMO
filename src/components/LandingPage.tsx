@@ -90,6 +90,16 @@ const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
           }}
         />
 
+        {/* Red rule */}
+        <div
+          className="h-px w-16 mb-6"
+          style={{
+            background: ACCENT,
+            opacity: visible ? 1 : 0,
+            transition: 'all 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.55s',
+          }}
+        />
+
         {/* Subtext */}
         <p
           className="text-[15px] md:text-[17px] text-center max-w-[440px] leading-relaxed mb-10"
@@ -100,8 +110,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
             transition: 'all 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.6s',
           }}
         >
-          AI-directed factions. Persistent world. Every conversation can become
-          a contract, every contract a funeral.
+          The city keeps score.
         </p>
 
         {/* CTA */}
@@ -131,7 +140,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
             e.currentTarget.style.transform = 'scale(1)';
           }}
         >
-          Enter IronHaven
+          Enter the Haven
         </button>
       </section>
 
@@ -324,7 +333,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
             e.currentTarget.style.transform = 'scale(1)';
           }}
         >
-          Enter IronHaven
+          Enter the Haven
         </button>
       </section>
 
