@@ -1,5 +1,3 @@
-import { generateNPCResponse } from './ai';
-
 export interface WorldChunk {
   id: string;
   x: number;
@@ -59,7 +57,6 @@ const RENDER_DISTANCE = 2; // Chunks around player to keep loaded
 
 export class WorldGenerator {
   private chunks: Map<string, WorldChunk> = new Map();
-  private lastPlayerPosition: [number, number, number] = [0, 0, 0];
 
   getChunkKey(x: number, z: number): string {
     return `${Math.floor(x / CHUNK_SIZE)}_${Math.floor(z / CHUNK_SIZE)}`;
@@ -561,7 +558,6 @@ export class WorldGenerator {
 
     chunksToRemove.forEach((key) => this.chunks.delete(key));
 
-    this.lastPlayerPosition = playerPosition;
     return activeChunks;
   }
 

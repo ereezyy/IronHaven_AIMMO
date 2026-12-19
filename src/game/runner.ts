@@ -25,7 +25,7 @@ export function canJump(
   buffered: boolean,
   bufferAge: number,
   grounded: boolean,
-  airTime: number,
+  airTime: number
 ): boolean {
   if (!buffered || bufferAge > JUMP_BUFFER_TIME) return false;
   return grounded || airTime <= COYOTE_TIME;

@@ -16,6 +16,17 @@ export interface PlayerData {
   lastSeen: number;
 }
 
+interface NPCData {
+  id: string;
+  position: [number, number, number];
+  [key: string]: unknown;
+}
+
+interface ResourceNode {
+  id: string;
+  [key: string]: unknown;
+}
+
 export interface WorldState {
   players: Map<string, PlayerData>;
   npcs: Map<string, NPCData>;
@@ -157,7 +168,7 @@ class MultiplayerManager {
         this.removePlayer(data.playerId);
         break;
       case 'player_moved':
-        this.updatePlayerPosition(data);
+        this.applyPlayerMove(data);
         break;
       case 'combat_event':
         this.handleCombatEvent(data);
@@ -307,7 +318,7 @@ class MultiplayerManager {
     this.worldState.players.delete(playerId);
   }
 
-  private updatePlayerPosition(data: any) {
+  private applyPlayerMove(data: any) {
     const player = this.worldState.players.get(data.playerId);
     if (player) {
       player.position = data.position;

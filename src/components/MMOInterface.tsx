@@ -9,7 +9,7 @@ import {
 export const MultiplayerStatus: React.FC = () => {
   const [isConnected, setIsConnected] = useState(false);
   const [playerCount, setPlayerCount] = useState(0);
-  const [ping, setPing] = useState(0);
+  const [ping] = useState(0);
 
   useEffect(() => {
     // Try to connect to multiplayer server
@@ -355,7 +355,7 @@ export const CharacterClassSelector: React.FC<{
 export const GuildPanel: React.FC = () => {
   const [isVisible, setIsVisible] = useState(false);
   const [guildName, setGuildName] = useState('');
-  const [currentGuild, setCurrentGuild] = useState<string | null>(null);
+  const [currentGuild] = useState<string | null>(null);
 
   const joinGuild = () => {
     if (guildName.trim()) {

@@ -374,7 +374,7 @@ class AIService {
 
   private analyzeEmotion(
     text: string,
-    personality: NPCPersonality
+    _personality: NPCPersonality
   ): AIResponse['emotion'] {
     const lowerText = text.toLowerCase();
 
@@ -438,8 +438,8 @@ class AIService {
 
   private getFallbackResponse(
     personality: NPCPersonality,
-    message: string,
-    context: string
+    _message: string,
+    _context: string
   ): AIResponse {
     return {
       text: this.getFallbackDialogue(personality),
@@ -475,7 +475,7 @@ class AIService {
   private generateFallbackMission(
     playerLevel: number,
     location: string,
-    type: string
+    _type: string
   ): MissionData {
     const missions = [
       {
@@ -533,7 +533,7 @@ class AIService {
   }
 
   private parseBehaviorAnalysis(
-    text: string,
+    _text: string,
     actions: string[]
   ): BehaviorAnalysis {
     // Simple parsing with fallback logic
@@ -563,7 +563,7 @@ class AIService {
     };
   }
 
-  private getFallbackBehaviorAnalysis(actions: string[]): BehaviorAnalysis {
+  private getFallbackBehaviorAnalysis(_actions: string[]): BehaviorAnalysis {
     return {
       aggressionLevel: 0.5,
       trustworthiness: 0.6,
@@ -629,7 +629,7 @@ export const aiService = new AIService();
 // Legacy exports for compatibility
 export async function generateNPCResponse(
   playerReputation: number,
-  playerActions: string[],
+  _playerActions: string[],
   context: string
 ): Promise<any> {
   const personality: NPCPersonality = {
@@ -643,7 +643,7 @@ export async function generateNPCResponse(
 }
 
 export async function analyzeThreatLevel(
-  playerPosition: [number, number, number],
+  _playerPosition: [number, number, number],
   nearbyNPCs: any[]
 ): Promise<any> {
   const actions = nearbyNPCs.map((npc) => npc.type || 'unknown');

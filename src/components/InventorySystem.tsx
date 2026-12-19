@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useGameStore } from '../store/gameState';
-import { Package, ShoppingCart, Wrench, DollarSign, X } from 'lucide-react';
+import { Package, ShoppingCart, DollarSign, X } from 'lucide-react';
 
 interface InventoryItem {
   id: string;
@@ -26,8 +26,6 @@ const InventorySystem: React.FC = () => {
   const [showInventory, setShowInventory] = useState(false);
   const [showShop, setShowShop] = useState(false);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
-  const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
-
   const shopItems: ShopItem[] = [
     {
       id: 'body_armor',

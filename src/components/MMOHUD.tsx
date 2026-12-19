@@ -273,8 +273,8 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
     max: number;
     accent: string;
     icon?: string;
-    barRef?: React.RefObject<HTMLDivElement | null>;
-    valueRef?: React.RefObject<HTMLSpanElement | null>;
+    barRef?: React.RefObject<HTMLDivElement>;
+    valueRef?: React.RefObject<HTMLSpanElement>;
   }> = ({ label, value, max, accent, icon, barRef, valueRef }) => (
     <div>
       <div className="flex items-center justify-between mb-1">

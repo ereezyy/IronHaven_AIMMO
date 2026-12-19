@@ -282,7 +282,7 @@ const WeaponSystem: React.FC<WeaponSystemProps> = ({
     <group ref={weaponRef} onClick={handleFire}>
       {/* Main weapon body */}
       <mesh>
-        <boxGeometry args={getWeaponScale()} />
+        <boxGeometry args={getWeaponScale() as [number, number, number]} />
         <meshStandardMaterial
           color={getWeaponColor()}
           emissive={getWeaponColor()}
@@ -315,7 +315,7 @@ const WeaponSystem: React.FC<WeaponSystemProps> = ({
       {currentWeapon.weaponType === 'energy' && (
         <mesh position={[0, 0, 0]}>
           <sphereGeometry args={[0.15]} />
-          <meshBasicMaterial
+          <meshStandardMaterial
             color="#00ffff"
             emissive="#00ffff"
             emissiveIntensity={0.5 + Math.sin(Date.now() * 0.01) * 0.3}

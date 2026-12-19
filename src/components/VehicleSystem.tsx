@@ -146,7 +146,7 @@ const VehicleSystem: React.FC<VehicleSystemProps> = ({
   }, [playerVehicle, vehicles, playerPosition]);
 
   // Vehicle physics and movement
-  useFrame((state, delta) => {
+  useFrame((_state, delta) => {
     if (!playerVehicle) return;
 
     setVehicles((prev) =>
@@ -322,7 +322,7 @@ const VehicleSystem: React.FC<VehicleSystemProps> = ({
           {/* Player driving indicator */}
           {vehicle.isPlayerDriving && (
             <Box position={[0, 2, 0]} scale={[0.5, 0.5, 0.5]}>
-              <meshBasicMaterial
+              <meshStandardMaterial
                 color="#00ff00"
                 emissive="#00ff00"
                 emissiveIntensity={1}
@@ -340,7 +340,7 @@ const VehicleSystem: React.FC<VehicleSystemProps> = ({
                   (vehicle.position[2] - playerPosition[2]);
               return distanceSq < 25 ? (
                 <Box position={[0, 2.5, 0]} scale={[0.3, 0.3, 0.3]}>
-                  <meshBasicMaterial
+                  <meshStandardMaterial
                     color="#ffff00"
                     emissive="#ffff00"
                     emissiveIntensity={0.8}

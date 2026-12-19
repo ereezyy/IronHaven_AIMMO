@@ -135,8 +135,6 @@ export function tickBoss(
   if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - delta * 3);
   if (b.attackCd > 0) b.attackCd -= delta;
 
-  const dx = player.x - b.def.x;
-  const dz = player.z - b.def.z;
   // Bosses are fixed arena anchors but "lunge" conceptually via range checks.
   // We store offset on def for spawn; runtime moves a local offset.
   const px = (b as BossRuntime & { _x?: number })._x ?? b.def.x;

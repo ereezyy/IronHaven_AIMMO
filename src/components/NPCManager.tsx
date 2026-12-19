@@ -152,11 +152,7 @@ const NPCManager: React.FC<NPCManagerProps> = ({
         if (target.mood === 'dead') continue;
         const hit = (headshot: boolean) => {
           const events: NpcEvent[] = [];
-          damageNpc(
-            target,
-            headshot ? Math.round(damage * 2) : damage,
-            events
-          );
+          damageNpc(target, headshot ? Math.round(damage * 2) : damage, events);
           const killed = events.some((e) => e.kind === 'kill');
           // Kill → big, fast eruption; hit → small splatter.
           if (killed) spawnBurst(target.x, 1.1, target.z, 34, 1.7);

@@ -2,7 +2,7 @@
  * Overlay stack for first-session clarity and recovery UX.
  * Mounted by MMOGame; stays out of the R3F tree.
  */
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { writeGfxTier, type GfxTier } from '../lib/graphicsQuality';
 import {
   consumeSessionRecoveryNotice,

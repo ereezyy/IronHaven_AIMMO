@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useGameStore } from '../store/gameState';
 import {
   Heart,
-  Shield,
   DollarSign,
   Star,
   AlertTriangle,

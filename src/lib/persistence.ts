@@ -56,7 +56,7 @@ export interface NearbyPlayer {
 class PersistenceService {
   private currentPlayerId: string | null = null;
   private currentSessionId: string | null = null;
-  private autoSaveInterval: NodeJS.Timeout | null = null;
+  private autoSaveInterval: ReturnType<typeof setInterval> | null = null;
   private offlineMode: boolean = !SUPABASE_CONFIGURED;
   private lastSavedStateHash: string | null = null;
   /** Live DB missing multiplayer_players.avatar — omit until migration lands. */
@@ -226,8 +226,9 @@ class PersistenceService {
         stash: playerData.stash,
       };
 
-      Object.keys(updateData).forEach(
-        (key) => updateData[key] === undefined && delete updateData[key]
+      const data = updateData as Record<string, unknown>;
+      Object.keys(data).forEach(
+        (key) => data[key] === undefined && delete data[key]
       );
 
       const { error } = await supabase

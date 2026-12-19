@@ -312,7 +312,8 @@ function decideMood(
     // High heat makes crews twitchy too — they don't want your mess on them.
     const heatAggro = p.wanted >= 3 && distSq < AGGRO_RANGE * AGGRO_RANGE * 0.6;
     npc.mood =
-      ((p.reputation < 20 && distSq < AGGRO_RANGE * AGGRO_RANGE) || heatAggro) &&
+      ((p.reputation < 20 && distSq < AGGRO_RANGE * AGGRO_RANGE) ||
+        heatAggro) &&
       !lineOfSightBlocked(npc.x, npc.z, p.x, p.z)
         ? 'hostile'
         : 'calm';

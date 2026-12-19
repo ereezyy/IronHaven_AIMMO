@@ -15,9 +15,7 @@ const AIStatusDisplay: React.FC<AIStatusProps> = ({ className = '' }) => {
   const [isVisible, setIsVisible] = useState(true);
   const [testResults, setTestResults] = useState<string[]>([]);
   const [showConfigPanel, setShowConfigPanel] = useState(false);
-  const [currentConfig, setCurrentConfig] = useState(
-    AIConfigManager.getConfiguration()
-  );
+  const [, setCurrentConfig] = useState(AIConfigManager.getConfiguration());
 
   useEffect(() => {
     const checkAIStatus = async () => {

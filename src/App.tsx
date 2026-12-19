@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import LandingPage from './components/LandingPage';
 import SimpleIntro from './components/SimpleIntro';
 import ScreenFade from './components/ScreenFade';

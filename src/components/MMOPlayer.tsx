@@ -340,7 +340,11 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
           ? PLAYER_MOTION.slideDuration
           : PLAYER_MOTION.dodgeDuration;
       dodgeCd.current = PLAYER_MOTION.dodgeCooldown;
-      dodgeDir.current.set(-Math.sin(mouseX.current), 0, -Math.cos(mouseX.current));
+      dodgeDir.current.set(
+        -Math.sin(mouseX.current),
+        0,
+        -Math.cos(mouseX.current)
+      );
       gameAudio.play('jump', 0.18);
     }
     dodgeCd.current = Math.max(0, dodgeCd.current - delta);
@@ -390,10 +394,14 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     const jumpNow = performance.now() / 1000;
     if (grounded.current) lastGroundedAt.current = jumpNow;
     const airTime = grounded.current ? 0 : jumpNow - lastGroundedAt.current;
-    const bufferAge = queuedJump.current ? jumpNow - queuedJumpAt.current : Infinity;
+    const bufferAge = queuedJump.current
+      ? jumpNow - queuedJumpAt.current
+      : Infinity;
     const jump =
       canJump(queuedJump.current, bufferAge, grounded.current, airTime) ||
-      (padJump && !padHeld.current && (grounded.current || airTime <= COYOTE_TIME));
+      (padJump &&
+        !padHeld.current &&
+        (grounded.current || airTime <= COYOTE_TIME));
     queuedJump.current = false;
     padHeld.current = padJump;
     if (jump) {

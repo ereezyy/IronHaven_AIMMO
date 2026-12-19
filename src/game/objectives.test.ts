@@ -57,7 +57,9 @@ describe('buildStreetObjectives', () => {
     expect(open.find((o) => o.id === 'pursuit')?.done).toBe(false);
     expect(open.find((o) => o.id === 'faction')?.done).toBe(false);
 
-    const done = buildStreetObjectives(snap({ wanted: 3, factionJoined: true }));
+    const done = buildStreetObjectives(
+      snap({ wanted: 3, factionJoined: true })
+    );
     expect(done.find((o) => o.id === 'pursuit')?.done).toBe(true);
     expect(done.find((o) => o.id === 'faction')?.done).toBe(true);
   });

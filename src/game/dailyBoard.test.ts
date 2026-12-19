@@ -8,7 +8,6 @@ import {
 } from './dailyBoard';
 import { emptyTerritory, tickTerritory, controlBonus } from './territory';
 import { spawnGhosts, ghostPosition } from './ghostRunners';
-import { hasSeenOpening, markOpeningSeen } from './onboarding';
 import { rollBossLoot } from './bosses';
 import { WORLD_BOSSES } from './bosses';
 

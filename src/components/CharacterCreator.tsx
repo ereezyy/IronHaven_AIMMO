@@ -13,10 +13,7 @@ import {
   bonusSpent,
   loadBuild,
 } from '../game/character';
-import {
-  partsForSlot,
-  ensureWeaponPart,
-} from '../game/avatarParts';
+import { partsForSlot, ensureWeaponPart } from '../game/avatarParts';
 import { gameAudio } from '../lib/gameAudio';
 import { weapons } from './WeaponSystem';
 import CharacterModel from './CharacterModel';

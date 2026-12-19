@@ -30,10 +30,7 @@ interface MissionSystemProps {
   onMissionUpdate: (mission: Mission) => void;
 }
 
-const MissionSystem: React.FC<MissionSystemProps> = ({
-  playerPosition,
-  onMissionUpdate,
-}) => {
+const MissionSystem: React.FC<MissionSystemProps> = ({ onMissionUpdate }) => {
   const gameStore = useGameStore();
   const [availableMissions, setAvailableMissions] = useState<Mission[]>([]);
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
@@ -43,8 +40,6 @@ const MissionSystem: React.FC<MissionSystemProps> = ({
   const generateMissions = (): Mission[] => {
     const missions: Mission[] = [];
     const playerRep = gameStore.playerStats.reputation;
-    const playerMoney = gameStore.playerStats.money;
-
     // Easy missions for low reputation
     if (playerRep < 30) {
       missions.push({

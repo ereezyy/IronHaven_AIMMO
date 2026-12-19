@@ -57,7 +57,7 @@ const WeatherSystem: React.FC<WeatherSystemProps> = ({
   }, [weather]);
 
   // Animate rain
-  useFrame((state, delta) => {
+  useFrame((_state, delta) => {
     if ((weather === 'rain' || weather === 'storm') && rainRef.current) {
       setRainDrops((prev) =>
         prev.map((drop) => {

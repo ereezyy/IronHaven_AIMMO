@@ -22,7 +22,7 @@ const DayNightCycle: React.FC<DayNightCycleProps> = ({
   const ambientColorRef = useRef(new THREE.Color(1, 1, 1));
   const fogColorRef = useRef(new THREE.Color(0.05, 0.05, 0.1));
 
-  useFrame((state, delta) => {
+  useFrame((_state, delta) => {
     // Update time
     setCurrentTime((prev) => {
       const newTime = (prev + (delta * timeScale) / 3600) % 24; // 24 hour cycle

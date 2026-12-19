@@ -441,8 +441,9 @@ const ThirdPersonCamera: React.FC<{
     const sprinting = getKeys().sprint;
     const targetFov = sprinting ? 82 : 75;
     fov.current += (targetFov - fov.current) * Math.min(1, delta * 8);
-    camera.fov = fov.current;
-    camera.updateProjectionMatrix();
+    const perspective = camera as THREE.PerspectiveCamera;
+    perspective.fov = fov.current;
+    perspective.updateProjectionMatrix();
   });
 
   return null;
@@ -2046,7 +2047,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
                 multisampling={0}
                 enableNormalPass={gfx.normalPass}
               >
-                {gfx.ssao && (
+                {gfx.ssao ? (
                   <SSAO
                     blendFunction={BlendFunction.MULTIPLY}
                     samples={8}
@@ -2058,8 +2059,10 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
                     worldProximityThreshold={0.4}
                     worldProximityFalloff={0.2}
                   />
+                ) : (
+                  <></>
                 )}
-                {gfx.bloom && (
+                {gfx.bloom ? (
                   <Bloom
                     intensity={gfx.tier === 'performance' ? 0.55 : 0.85}
                     luminanceThreshold={0.25}
@@ -2074,21 +2077,29 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
                           : KernelSize.SMALL
                     }
                   />
+                ) : (
+                  <></>
                 )}
-                {gfx.chromatic && (
+                {gfx.chromatic ? (
                   <ChromaticAberration
                     offset={CA_OFFSET}
                     radialModulation
                     modulationOffset={0.5}
                   />
+                ) : (
+                  <></>
                 )}
-                {gfx.noise && (
+                {gfx.noise ? (
                   <Noise premultiply blendFunction={BlendFunction.SCREEN} />
+                ) : (
+                  <></>
                 )}
-                {gfx.vignette && (
+                {gfx.vignette ? (
                   <Vignette offset={0.3} darkness={0.75} eskil={false} />
+                ) : (
+                  <></>
                 )}
-                {gfx.smaa && <SMAA />}
+                {gfx.smaa ? <SMAA /> : <></>}
               </EffectComposer>
             </ContextLossGuard>
           )}

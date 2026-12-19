@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface LandingPageProps {
   onEnter: () => void;
@@ -19,10 +19,6 @@ const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
 
   useEffect(() => {
     requestAnimationFrame(() => setVisible(true));
-  }, []);
-
-  const scrollTo = useCallback((idx: number) => {
-    sectionRefs.current[idx]?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
   return (

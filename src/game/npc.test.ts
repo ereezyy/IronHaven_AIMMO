@@ -108,11 +108,21 @@ describe('mood transitions', () => {
     const events: never[] = [];
     for (const t of ['gangster', 'hitman', 'boss'] as NpcType[]) {
       const hostile = npcOf(t, { x: 10, z: 10 });
-      tickNpc(hostile, player({ x: 10.5, z: 10, reputation: 0 }), 0.016, events);
+      tickNpc(
+        hostile,
+        player({ x: 10.5, z: 10, reputation: 0 }),
+        0.016,
+        events
+      );
       expect(hostile.mood).toBe('hostile');
 
       const friendly = npcOf(t, { x: 10, z: 10 });
-      tickNpc(friendly, player({ x: 10.5, z: 10, reputation: 50 }), 0.016, events);
+      tickNpc(
+        friendly,
+        player({ x: 10.5, z: 10, reputation: 50 }),
+        0.016,
+        events
+      );
       expect(friendly.mood).toBe('calm');
     }
   });

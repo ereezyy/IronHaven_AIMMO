@@ -12,7 +12,7 @@ interface WorldEventBannerProps {
 const TONE_ACCENT: Record<WorldEventDef['tone'], string> = {
   kill: '#c03a30',
   territory: '#c9a15a',
-  info: '#39ff14',
+  system: '#39ff14',
 };
 
 /**

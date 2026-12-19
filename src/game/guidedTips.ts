@@ -171,7 +171,6 @@ export function tipProgress(state: GuidedTipsState): {
   total: number;
 } {
   const total = GUIDED_TIPS.length;
-  const done = state.completed.filter((id) => id !== 'done').length;
   const cur = currentTip(state);
   return { step: cur ? cur.step : total, total };
 }
