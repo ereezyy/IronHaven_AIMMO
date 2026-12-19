@@ -81,6 +81,7 @@ import {
   safehouseColliderSpec,
   vehicleColliderSpecs,
 } from '../game/physicsColliders';
+import { inputGate } from '../game/inputGate';
 import {
   attackCooldownMs,
   buildStreetObjectives,
@@ -234,6 +235,10 @@ const DailyBoardSplashGate: React.FC<{
   onOpenLog: () => void;
 }> = ({ ready, board, onOpenLog }) => {
   const [open, dismiss] = useShouldDailySplash(ready);
+  useEffect(() => {
+    inputGate.set('dailyBoard', open);
+    return () => inputGate.set('dailyBoard', false);
+  }, [open]);
   const jobs = [...(board?.dailies || []), board?.weekly].filter(Boolean);
   return (
     <DailyBoardSplash
@@ -1488,7 +1493,10 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         controlsOpen ||
         shopOpen ||
         safehouseOpenRef.current ||
-        gfxOpenRef.current;
+        gfxOpenRef.current ||
+        aiPanelOpen ||
+        drivingRef.current;
+      inputGate.set('panels', blocked);
 
       // Graphics settings (always available, even when other panels open — toggle)
       if (e.code === GFX_KEY && !e.repeat) {
@@ -1723,30 +1731,14 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
 
     const handleMouseDown = (event: MouseEvent) => {
       if (event.button !== 0) return;
-      if (
-        dialogueOpenRef.current ||
-        marketOpenRef.current ||
-        economyOpenRef.current ||
-        socialOpenRef.current ||
-        skillsOpenRef.current ||
-        passOpenRef.current ||
-        questOpenRef.current ||
-        cutsceneRef.current ||
-        controlsOpen ||
-        shopOpen ||
-        safehouseOpenRef.current ||
-        aiPanelOpen ||
-        drivingRef.current
-      )
-        return;
+      if (inputGate.blocked) return;
       if (!document.pointerLockElement) return;
       if (useGameStore.getState().playerStats.health <= 0) return;
       const st = useGameStore.getState();
       const weapon = st.getCurrentWeapon();
       if (weapon.weaponType === 'consumable') {
-        const healed = Math.min(100, st.playerStats.health + weapon.damage);
-        st.updateStats({ health: healed });
-        gameAudio.play('ui', 0.2);
+        // One inventory transaction: the hotbar stim and H use the same vial.
+        if (st.useStim()) gameAudio.play('ui', 0.2);
         return;
       }
       const combat = st.playerStats.skills.combat;

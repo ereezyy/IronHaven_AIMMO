@@ -18,6 +18,7 @@ import {
 } from '../game/physicsColliders';
 import { approachSpeed, canJump, COYOTE_TIME, runSpeed } from '../game/runner';
 import { readMouseSensitivity } from '../game/mouseSettings';
+import { inputGate } from '../game/inputGate';
 import type { GearLevel, ArchetypeId } from '../game/character';
 import type { AvatarParts } from '../game/avatarParts';
 
@@ -106,6 +107,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       if (
         e.code !== 'Space' ||
         e.repeat ||
+        inputGate.blocked ||
         drivingRef?.current ||
         deadRef?.current ||
         (e.target instanceof HTMLElement &&
@@ -248,7 +250,15 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       }
     }
 
-    const { forward, backward, left, right, sprint, crouch, dodge } = get();
+    const keys = get();
+    const inputBlocked = inputGate.blocked;
+    const forward = inputBlocked ? false : keys.forward;
+    const backward = inputBlocked ? false : keys.backward;
+    const left = inputBlocked ? false : keys.left;
+    const right = inputBlocked ? false : keys.right;
+    const sprint = inputBlocked ? false : keys.sprint;
+    const crouch = inputBlocked ? false : keys.crouch;
+    const dodge = inputBlocked ? false : keys.dodge;
 
     // Soft gamepad support (first connected pad).
     let padFwd = 0;
@@ -279,6 +289,14 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       }
     } catch {
       /* ignore */
+    }
+    if (inputBlocked) {
+      padFwd = 0;
+      padRight = 0;
+      padJump = false;
+      padSprint = false;
+      lookDx = 0;
+      lookDy = 0;
     }
 
     if (lookDx || lookDy) {

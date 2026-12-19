@@ -131,7 +131,6 @@ describe('buildingColliderSpecs', () => {
     const cx = b.position[0];
     const cz = b.position[2];
     const hx = b.halfExtents[0];
-    const hz = b.halfExtents[2];
     // A line straight through the building is blocked.
     expect(lineOfSightBlocked(cx - hx - 5, cz, cx + hx + 5, cz)).toBe(true);
     // The spawn plaza (kept clear of buildings) is open.

@@ -150,7 +150,6 @@ export function tickBoss(
   const protectedPlayer =
     isSafeZoneAt(player.x, player.z) || isSpawnProtected();
   if (!protectedPlayer && player.alive && distSq < aggro * aggro) {
-    b.mood = 'enraged';
     b.targetPlayer = true;
     b.rotation = Math.atan2(pdx, pdz);
     // Move toward player but stay near home.
@@ -173,7 +172,8 @@ export function tickBoss(
     const ndz = player.z - nz;
     const inMelee = ndx * ndx + ndz * ndz < b.def.meleeRange * b.def.meleeRange;
 
-    // Telegraph → strike: wind-up gives players a beat to dodge.
+    // Telegraph → strike: preserve wind-up until the deadline resolves
+    // (overwriting 'windup' with 'enraged' every tick reset the 650 ms timer).
     if (b.mood === 'windup') {
       if (now >= b.telegraphUntil) {
         b.mood = 'enraged';
@@ -190,6 +190,8 @@ export function tickBoss(
         bossId: b.def.id,
         telegraphMs: 650,
       });
+    } else {
+      b.mood = 'enraged';
     }
   } else {
     b.mood = 'idle';

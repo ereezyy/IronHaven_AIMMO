@@ -339,7 +339,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     xpKillMult: 1,
   },
   inventory: [],
-  bag: emptyBag(),
+  // Starting supply matches the health_stim weapon's 3 charges so the hotbar
+  // stim and H share one inventory transaction (see useStim).
+  bag: { ...emptyBag(), stim_vial: 3 },
   stash: emptyBag(),
   fishBag: emptyFishBag(),
   recentActions: [],
