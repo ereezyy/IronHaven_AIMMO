@@ -93,7 +93,7 @@ import {
   vehicleColliderSpecs,
 } from '../game/physicsColliders';
 import { inputGate } from '../game/inputGate';
-import { recoilFor, recoilOffset } from '../game/feedback';
+import { fireFov, kickFraction, recoilFor } from '../game/feedback';
 import { musicState } from '../game/threat';
 import { music } from '../lib/music';
 import {
@@ -428,11 +428,9 @@ const ThirdPersonCamera: React.FC<{
     prevShoulder.current = shoulderPressed;
 
     const recoil = recoilRef.current;
-    const recoilPitch =
-      recoil.recoverMs > 0
-        ? recoilOffset(recoil, performance.now() - recoil.startMs).pitch
-        : 0;
-    const pitch = pitchRef.current - 0.045 + recoilPitch;
+    const age = performance.now() - recoil.startMs;
+    const kick = kickFraction(age, recoil.recoverMs);
+    const pitch = pitchRef.current - 0.045 + recoil.pitch * kick;
     const cos = Math.cos(pitch);
     const aim = aimRef.current.set(
       -Math.sin(rot) * cos,
@@ -471,12 +469,13 @@ const ThirdPersonCamera: React.FC<{
 
     look.current.copy(ideal.current).addScaledVector(aim, 8);
     camera.lookAt(look.current);
+    if (kick > 0) camera.rotateZ(recoil.roll * kick);
 
     // Sprint widens the FOV from actual ground speed, not key state.
     const targetFov = 75 + Math.min(1, speedRef.current / 10) * 5;
     fov.current += (targetFov - fov.current) * Math.min(1, delta * 4);
     const perspective = camera as THREE.PerspectiveCamera;
-    perspective.fov = fov.current;
+    perspective.fov = fov.current + (kick > 0 ? fireFov(age) : 0);
     perspective.updateProjectionMatrix();
   });
 
@@ -1838,7 +1837,12 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       if (!mags.fire(weapon)) return;
       refreshAmmo();
       lastAttack.current = now;
-      recoilRef.current = { ...recoilFor(weapon.weaponType), startMs: now };
+      if (gfxTier !== 'safe' && weapon.weaponType !== 'melee') {
+        recoilRef.current = {
+          ...recoilFor(weapon.weaponType),
+          startMs: performance.now(),
+        };
+      }
       if (weapon.weaponType === 'throwable') {
         const from = originRef.current;
         const wall = clearance(from, aimRef.current, weapon.range);
@@ -1947,8 +1951,9 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           if (wall < weapon.range) pushImpact(end, false);
         }
       }
-      if (headshot) gameAudio.play('hit', 0.5);
+      if (headshot) gameAudio.play('headshot', 0.5);
       else if (landed) gameAudio.play('hit', crit ? 0.35 : 0.22);
+      if (gfxTier === 'safe') return;
       reticle.current?.animate(
         [
           {
@@ -1981,6 +1986,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     // listeners keep a stale snapshot (e.g. controlsOpen stuck true blocked
     // firing forever after the controls card closed).
   }, [
+    gfxTier,
     mags,
     slots,
     aiPanelOpen,

@@ -6,6 +6,7 @@ type SoundName =
   | 'shot'
   | 'reload'
   | 'reloadFinish'
+  | 'headshot'
   | 'hit'
   | 'kill'
   | 'ui'
@@ -107,6 +108,10 @@ class GameAudio {
       case 'reloadFinish':
         this.tone(out, now, 900, 0.03, 'square', 0.25);
         this.tone(out, now + 0.04, 600, 0.03, 'square', 0.2);
+        break;
+      case 'headshot':
+        this.tone(out, now, 1320, 0.055, 'sine', 0.35);
+        this.tone(out, now, 1980, 0.035, 'sine', 0.12);
         break;
       case 'hit':
         this.noiseBurst(out, now, 0.08, 0.45);

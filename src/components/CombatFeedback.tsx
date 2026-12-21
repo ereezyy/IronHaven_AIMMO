@@ -5,12 +5,15 @@ import {
   DAMAGE_NUMBER_MS,
   IMPACT_SPARK_MS,
   MUZZLE_LIGHT_DECAY_MS,
+  MUZZLE_FLASH_MS,
+  scorchAlpha,
   TRACER_MS,
   damageAlpha,
   damageRise,
   tracerAlpha,
 } from '../game/feedback';
 
+let enabled = false;
 const TRACER_POOL = 16;
 const FLASH_POOL = 4;
 const SPARK_POOL = 64;
@@ -28,6 +31,7 @@ const queue: FireEvent[] = [];
 
 /** Enqueue a tracer + muzzle flash from `from` to `to`. */
 export function pushFire(from: THREE.Vector3, to: THREE.Vector3): void {
+  if (!enabled) return;
   queue.push({ from: from.clone(), to: to.clone(), atMs: performance.now() });
 }
 
@@ -41,6 +45,7 @@ const impactQueue: ImpactEvent[] = [];
 
 /** Enqueue a spark burst (or red flesh puff) at the struck point. */
 export function pushImpact(point: THREE.Vector3, onFlesh: boolean): void {
+  if (!enabled) return;
   impactQueue.push({
     point: point.clone(),
     onFlesh,
@@ -58,6 +63,8 @@ interface Tracer {
 
 interface Flash {
   light: THREE.PointLight;
+  star: THREE.Sprite;
+  blast: boolean;
   atMs: number;
   active: boolean;
 }
@@ -87,6 +94,7 @@ const explosionQueue: ExplosionEvent[] = [];
 
 /** Enqueue a grenade blast (flash + debris) at a world position. */
 export function pushExplosion(x: number, y: number, z: number): void {
+  if (!enabled) return;
   explosionQueue.push({
     point: new THREE.Vector3(x, y, z),
     atMs: performance.now(),
@@ -99,11 +107,13 @@ export function pushDamage(
   value: string | number,
   crit: boolean
 ): void {
+  if (!enabled) return;
   damageQueue.push({ point: point.clone(), value, crit, atMs: performance.now() });
 }
 
 /** Enqueue a gold "+$X" reward number at a world position (kill confirm). */
 export function pushMoney(x: number, y: number, z: number, amount: number): void {
+  if (!enabled) return;
   damageQueue.push({
     point: new THREE.Vector3(x, y, z),
     value: `+$${amount}`,
@@ -140,19 +150,61 @@ const CombatFeedback: React.FC = () => {
           depthWrite: false,
         });
         const line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
         line.visible = false;
         return { line, from: new THREE.Vector3(), to: new THREE.Vector3(), atMs: 0, active: false };
       }),
     []
   );
+  const maps = useMemo(() => {
+    function paint(flash: boolean) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext('2d')!;
+      const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      glow.addColorStop(0, flash ? '#ffffff' : '#080504');
+      glow.addColorStop(0.3, flash ? '#ffbe55' : '#1e0f06');
+      glow.addColorStop(1, flash ? '#ff620000' : '#160c0500');
+      ctx.fillStyle = glow;
+      if (flash) {
+        ctx.translate(64, 64);
+        for (let i = 0; i < 16; i++) {
+          ctx.lineTo(i % 2 ? 15 : 64, 0);
+          ctx.rotate(Math.PI / 8);
+        }
+        ctx.fill();
+      } else ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(canvas);
+    }
+    return { flash: paint(true), scorch: paint(false) };
+  }, []);
+  const marks = useMemo(
+    () => Array.from({ length: 32 }, () => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: maps.scorch, transparent: true, depthWrite: false,
+      }));
+      sprite.scale.setScalar(0.24);
+      sprite.visible = false;
+      return { sprite, atMs: 0 };
+    }),
+    [maps]
+  );
+  const nextMark = useRef(0);
   const flashes = useMemo<Flash[]>(
     () =>
       Array.from({ length: FLASH_POOL }, () => {
         const light = new THREE.PointLight(0xffd7a0, 0, 6, 2);
         light.visible = false;
-        return { light, atMs: 0, active: false };
+        const star = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: maps.flash, transparent: true, blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }));
+        star.scale.setScalar(0.35);
+        star.visible = false;
+        light.add(star);
+        return { light, star, blast: false, atMs: 0, active: false };
       }),
-    []
+    [maps]
   );
   const sparks = useMemo<Spark[]>(
     () =>
@@ -170,6 +222,7 @@ const CombatFeedback: React.FC = () => {
           depthWrite: false,
         });
         const line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
         line.visible = false;
         return { line, dir: new THREE.Vector3(), atMs: 0, active: false };
       }),
@@ -211,6 +264,26 @@ const CombatFeedback: React.FC = () => {
   const nextSpark = useRef(0);
   const nextDamage = useRef(0);
 
+  React.useEffect(() => {
+    enabled = true;
+    return () => {
+      enabled = false;
+      queue.length = impactQueue.length = explosionQueue.length = damageQueue.length = 0;
+      for (const { line } of [...tracers, ...sparks]) {
+        line.geometry.dispose();
+        (line.material as THREE.LineBasicMaterial).dispose();
+      }
+      for (const { star } of flashes) star.material.dispose();
+      for (const { sprite } of marks) sprite.material.dispose();
+      for (const d of damages) {
+        d.sprite.material.dispose();
+        d.texture.dispose();
+      }
+      maps.flash.dispose();
+      maps.scorch.dispose();
+    };
+  }, [tracers, sparks, flashes, marks, damages, maps]);
+
   useFrame(() => {
     const now = performance.now();
     let ev: FireEvent | undefined;
@@ -230,6 +303,8 @@ const CombatFeedback: React.FC = () => {
       const f = flashes[nextFlash.current % FLASH_POOL];
       nextFlash.current++;
       f.light.position.copy(ev.from);
+      f.blast = false;
+      f.star.material.rotation = Math.random() * Math.PI;
       f.light.intensity = 3;
       f.light.visible = true;
       f.atMs = now;
@@ -238,6 +313,12 @@ const CombatFeedback: React.FC = () => {
 
     let iv: ImpactEvent | undefined;
     while ((iv = impactQueue.shift())) {
+      if (!iv.onFlesh) {
+        const mark = marks[nextMark.current++ % marks.length];
+        mark.sprite.position.copy(iv.point);
+        mark.sprite.visible = true;
+        mark.atMs = now;
+      }
       const color = iv.onFlesh ? 0xff533b : 0xffffff;
       for (let i = 0; i < SPARKS_PER_IMPACT; i++) {
         const s = sparks[nextSpark.current % SPARK_POOL];
@@ -312,6 +393,7 @@ const CombatFeedback: React.FC = () => {
       const f = flashes[nextFlash.current % FLASH_POOL];
       nextFlash.current++;
       f.light.position.copy(ex.point);
+      f.blast = true;
       f.light.intensity = 8;
       f.light.visible = true;
       f.atMs = now;
@@ -329,15 +411,22 @@ const CombatFeedback: React.FC = () => {
         (t.line.material as THREE.LineBasicMaterial).opacity = tracerAlpha(elapsed);
       }
     }
+    for (const mark of marks) {
+      if (!mark.sprite.visible) continue;
+      mark.sprite.material.opacity = scorchAlpha(now - mark.atMs);
+      mark.sprite.visible = mark.sprite.material.opacity > 0;
+    }
     for (const f of flashes) {
       if (!f.active) continue;
       const elapsed = now - f.atMs;
-      if (elapsed >= MUZZLE_LIGHT_DECAY_MS) {
+      const duration = f.blast ? 120 : MUZZLE_LIGHT_DECAY_MS;
+      f.star.visible = !f.blast && elapsed < MUZZLE_FLASH_MS;
+      if (elapsed >= duration) {
         f.active = false;
         f.light.visible = false;
         f.light.intensity = 0;
       } else {
-        f.light.intensity = 3 * (1 - elapsed / MUZZLE_LIGHT_DECAY_MS);
+        f.light.intensity = (f.blast ? 8 : 3) * (1 - elapsed / duration);
       }
     }
     for (const s of sparks) {
@@ -369,6 +458,9 @@ const CombatFeedback: React.FC = () => {
 
   return (
     <>
+      {marks.map((m, i) => (
+        <primitive key={i} object={m.sprite} />
+      ))}
       {tracers.map((t, i) => (
         <primitive key={`t-${i}`} object={t.line} />
       ))}
