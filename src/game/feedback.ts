@@ -66,7 +66,7 @@ export function recoilOffset(
   spec: RecoilSpec,
   elapsedMs: number
 ): { pitch: number; roll: number } {
-  const t = Math.max(0, 1 - elapsedMs / spec.recoverMs);
+  const t = kickFraction(elapsedMs, spec.recoverMs);
   return { pitch: spec.pitch * t, roll: spec.roll * t };
 }
 
@@ -107,3 +107,16 @@ export const HITMARKER_MS = 120;
 /** Impact spark + scorch-decal lifetimes. */
 export const IMPACT_SPARK_MS = 150;
 export const IMPACT_DECAL_FADE_MS = 20_000;
+
+export function kickFraction(elapsedMs: number, durationMs: number): number {
+  if (elapsedMs < 0 || durationMs <= 0) return 0;
+  return Math.max(0, 1 - elapsedMs / durationMs);
+}
+
+export function fireFov(elapsedMs: number): number {
+  return 0.8 * kickFraction(elapsedMs, 40);
+}
+
+export function scorchAlpha(ageMs: number): number {
+  return 0.82 * kickFraction(Math.max(0, ageMs - IMPACT_DECAL_FADE_MS), 1000);
+}

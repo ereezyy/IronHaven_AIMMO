@@ -440,9 +440,12 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
           <div className={`${PANEL} p-3`}>
             <div className={`${LABEL} mb-2`}>objective</div>
             <div className="space-y-2 text-[11px] text-neutral-300">
-              {streetObjectives.filter((o) => !o.done).slice(0, 1).map((o) => (
-                <Objective key={o.id} label={o.label} done={o.done} />
-              ))}
+              {streetObjectives
+                .filter((o) => !o.done)
+                .slice(0, 1)
+                .map((o) => (
+                  <Objective key={o.id} label={o.label} done={o.done} />
+                ))}
             </div>
           </div>
         </div>
