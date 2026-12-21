@@ -42,11 +42,7 @@ const NeonSigns: React.FC = () => {
   return (
     <>
       {signs.map((s, i) => (
-        <mesh
-          key={i}
-          position={[s.x, 9, s.z]}
-          rotation={[0, s.yaw, 0]}
-        >
+        <mesh key={i} position={[s.x, 9, s.z]} rotation={[0, s.yaw, 0]}>
           <planeGeometry args={[7, 2.6]} />
           <meshBasicMaterial
             map={s.tex}

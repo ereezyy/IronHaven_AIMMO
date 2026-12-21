@@ -167,16 +167,21 @@ const NPCManager: React.FC<NPCManagerProps> = ({
         const hit = (headshot: boolean) => {
           const events: NpcEvent[] = [];
           damageNpc(target, headshot ? Math.round(damage * 2) : damage, events);
-          knockbackNpc(target, playerPosRef.current.x, playerPosRef.current.z, 0.25);
+          knockbackNpc(
+            target,
+            playerPosRef.current.x,
+            playerPosRef.current.z,
+            0.25
+          );
           const killed = events.some((e) => e.kind === 'kill');
           // Kill → big, fast eruption; hit → small splatter.
           if (killed) {
             spawnBurst(target.x, 1.1, target.z, 34, 1.7);
             triggerHitstop();
             pushLoot(target.x, 1.1, target.z);
-            const ke = events.find(
-              (e) => e.kind === 'kill'
-            ) as { money?: number } | undefined;
+            const ke = events.find((e) => e.kind === 'kill') as
+              | { money?: number }
+              | undefined;
             if (ke) {
               pushMoney(target.x, 1.7, target.z, ke.money ?? 0);
               gameAudio.play('cash', 0.2);

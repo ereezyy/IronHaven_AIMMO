@@ -108,7 +108,6 @@ export const HITMARKER_MS = 120;
 export const IMPACT_SPARK_MS = 150;
 export const IMPACT_DECAL_FADE_MS = 20_000;
 
-
 export function kickFraction(elapsedMs: number, durationMs: number): number {
   if (elapsedMs < 0 || durationMs <= 0) return 0;
   return Math.max(0, 1 - elapsedMs / durationMs);
