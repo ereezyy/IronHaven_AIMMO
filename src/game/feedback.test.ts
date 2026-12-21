@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  kickFraction,
+  fireFov,
+  scorchAlpha,
   recoilFor,
   recoilOffset,
   hitstopScale,
@@ -114,5 +117,29 @@ describe('hitstop', () => {
     expect(frameTimeScale(t0)).toBeCloseTo(0.25, 6);
     expect(frameTimeScale(t0 + 399)).toBeCloseTo(0.25, 6);
     expect(frameTimeScale(t0 + 400)).toBe(1);
+  });
+});
+
+
+describe('shot feedback envelopes', () => {
+  it('rejects mixed clock timestamps and idle recoil', () => {
+    expect(kickFraction(500 - 1700000000000, 90)).toBe(0);
+    expect(kickFraction(0, 0)).toBe(0);
+    expect(kickFraction(0, 90)).toBe(1);
+    expect(kickFraction(35, 70)).toBeCloseTo(0.5);
+    expect(kickFraction(90, 90)).toBe(0);
+  });
+
+  it('returns to the sprint baseline without accumulating FOV', () => {
+    expect(fireFov(0)).toBeCloseTo(0.8);
+    expect(fireFov(20)).toBeCloseTo(0.4);
+    expect(fireFov(40)).toBe(0);
+    expect(fireFov(200)).toBe(0);
+  });
+
+  it('holds a scorch for twenty seconds before fading', () => {
+    expect(scorchAlpha(20000)).toBeCloseTo(0.82);
+    expect(scorchAlpha(20500)).toBeCloseTo(0.41);
+    expect(scorchAlpha(21000)).toBe(0);
   });
 });
