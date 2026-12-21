@@ -25,12 +25,16 @@ jobs:
       - name: Run linting
         run: npm run lint
 
+      - name: Check formatting
+        run: |
+          if ! npx prettier --check .; then
+            npx prettier --write src/game/feedback{,.test}.ts src/components/{CombatFeedback,MMOHUD,NeonSigns,NPCManager}.tsx src/lib/music.ts docs/creative/2026-12-19-badass-pass.md
+            git diff --no-color --unified=0
+            exit 1
+          fi
+
       - name: Run tests with coverage
         run: npm run test:coverage
 
       - name: Build
         run: npm run build
-
-
-      - name: Check formatting
-        run: npx prettier --check .
