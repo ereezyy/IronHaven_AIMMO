@@ -60,6 +60,7 @@ interface CharacterModelProps {
   /** Optional ref that receives a "flash" trigger for hit feedback. */
   flashRef?: React.MutableRefObject<number>;
   /** 1→0 pulse when the player fires; raises the weapon off the hip. */
+  aiming?: React.MutableRefObject<boolean>;
   fireRef?: React.MutableRefObject<number>;
   /** When true, plays the procedural death collapse (Stage D). */
   deadRef?: React.MutableRefObject<boolean>;
@@ -205,6 +206,7 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   bodyScale = 1,
   parts,
   flashRef,
+  aiming,
   fireRef,
   deadRef,
   crouchRef,
@@ -242,18 +244,14 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
     return found;
   }, [clone]);
 
+  const targetRotation = useMemo(() => new THREE.Quaternion(), []);
   const aimBones = useMemo(() => {
-    const found: { bone: THREE.Bone; amplitude: [number, number, number] }[] =
-      [];
-    for (const f of FIRE_AIM) {
+    return FIRE_AIM.flatMap(({ bone, offset }) => {
       const obj =
-        clone.getObjectByName(f.bone.replace(/:/g, '')) ??
-        clone.getObjectByName(f.bone);
-      if (obj && (obj as THREE.Bone).isBone) {
-        found.push({ bone: obj as THREE.Bone, amplitude: f.amplitude });
-      }
-    }
-    return found;
+        clone.getObjectByName(bone.replace(/:/g, '')) ??
+        clone.getObjectByName(bone);
+      return obj instanceof THREE.Bone ? [{ bone: obj, offset }] : [];
+    });
   }, [clone]);
 
   // Anchor points for procedural gear, derived once from the model's bounds.
@@ -313,7 +311,7 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
     current.current = 'Idle';
   }, [actions]);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const speed = speedRef.current;
     const next =
       speed > RUN_SPEED ? 'Run' : speed > WALK_SPEED ? 'Walk' : 'Idle';
@@ -360,20 +358,29 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
     // Fire raise: lift the right arm so the hand-parented blaster comes up
     // to a shooting pose instead of hanging at rest. Applied after flinch
     // so a shot still reads as "gun up" even if a hit landed the same frame.
+    // Show the first kick even if the preceding frame was slow.
+    const pulse = fireRef?.current ?? 0;
     if (fireRef && fireRef.current > 0) {
       fireRef.current = Math.max(
         0,
         fireRef.current - delta * FIRE_AIM_DECAY_PER_SEC
       );
     }
-    const aim = deadRef?.current ? 0 : aimStrength(fireRef?.current ?? 0);
-    const kick = deadRef?.current ? 0 : recoilKick(fireRef?.current ?? 0);
+    const aim = deadRef?.current ? 0 : aiming?.current ? 1 : aimStrength(pulse);
+
     if (aim > 0.001) {
-      const k = aim + kick * 0.22;
-      for (const { bone, amplitude } of aimBones) {
-        bone.rotation.x += amplitude[0] * k;
-        bone.rotation.y += amplitude[1] * k;
-        bone.rotation.z += amplitude[2] * k;
+      const kick = recoilKick(pulse) * 0.09;
+      // Resolve in parent space from shoulder to palm. Local Euler nudges
+      // pointed the barrel backwards when layered onto the idle animation.
+      for (const { bone, offset } of aimBones) {
+        if (!bone.parent) continue;
+        bone.parent
+          .getWorldQuaternion(targetRotation)
+          .invert()
+          .multiply(camera.quaternion)
+          .multiply(offset);
+        bone.quaternion.slerp(targetRotation, aim);
+        if (bone.name.endsWith('RightHand')) bone.rotateX(-kick);
       }
     }
 

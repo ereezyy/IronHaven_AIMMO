@@ -95,6 +95,7 @@ import {
 import { inputGate } from '../game/inputGate';
 import { fireFov, kickFraction, recoilFor } from '../game/feedback';
 import { musicState } from '../game/threat';
+import { bindTrigger } from '../game/trigger';
 import { music } from '../lib/music';
 import {
   attackCooldownMs,
@@ -371,6 +372,7 @@ const StaticWorldColliders: React.FC = () => {
 const ThirdPersonCamera: React.FC<{
   targetRef: React.MutableRefObject<THREE.Vector3>;
   rotationRef: React.MutableRefObject<number>;
+  aiming: React.MutableRefObject<boolean>;
   pitchRef: React.MutableRefObject<number>;
   aimRef: React.MutableRefObject<THREE.Vector3>;
   originRef: React.MutableRefObject<THREE.Vector3>;
@@ -385,6 +387,7 @@ const ThirdPersonCamera: React.FC<{
 }> = ({
   targetRef,
   rotationRef,
+  aiming,
   pitchRef,
   aimRef,
   originRef,
@@ -467,13 +470,17 @@ const ThirdPersonCamera: React.FC<{
       camera.position.z += (Math.random() - 0.5) * s;
     }
 
-    look.current.copy(ideal.current).addScaledVector(aim, 8);
+    // Translate the shot ray with damage shake so it stays under the sight.
+    origin.add(camera.position).sub(ideal.current);
+    look.current.copy(camera.position).addScaledVector(aim, 8);
     camera.lookAt(look.current);
     if (kick > 0) camera.rotateZ(recoil.roll * kick);
 
     // Sprint widens the FOV from actual ground speed, not key state.
-    const targetFov = 75 + Math.min(1, speedRef.current / 10) * 5;
-    fov.current += (targetFov - fov.current) * Math.min(1, delta * 4);
+    const targetFov = aiming.current
+      ? 52
+      : 75 + Math.min(1, speedRef.current / 10) * 5;
+    fov.current += (targetFov - fov.current) * Math.min(1, delta * 12);
     const perspective = camera as THREE.PerspectiveCamera;
     perspective.fov = fov.current + (kick > 0 ? fireFov(age) : 0);
     perspective.updateProjectionMatrix();
@@ -612,6 +619,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [playerId] = useState(() => `player_${crypto.randomUUID()}`);
   const playerPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1, 0));
   const playerRotRef = useRef(0);
+  const aiming = useRef(false);
   const pitchRef = useRef(0);
   const recoilRef = useRef<{
     pitch: number;
@@ -626,6 +634,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const lastCombat = useRef(false);
   const lastStoreSync = useRef(0);
   const lastAttack = useRef(0);
+  const shoot = useRef<() => void>(() => {});
 
   const [nearestNpc, setNearestNpc] = useState<Npc | null>(null);
   const [dialogueNpc, setDialogueNpc] = useState<Npc | null>(null);
@@ -664,7 +673,13 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [hasTalked, setHasTalked] = useState(false);
   const rewardedObjectives = useRef<Set<string>>(new Set());
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => gameAudio.isMuted());
+  const [scoreOn, setScoreOn] = useState(false);
+  const toggleAudio = useCallback(() => setMuted(gameAudio.toggleMute()), []);
+  useEffect(() => {
+    music.setMuted(muted || !scoreOn);
+    return () => music.setMuted(true);
+  }, [muted, scoreOn]);
   const [aiReady, setAiReady] = useState(() => llmClient.isConfigured());
   // Adaptive GPU tier — low-end boots on performance; steps down on context loss.
   const [gfxTier, setGfxTier] = useState<GfxTier>(() => resolveBootGfxTier());
@@ -821,7 +836,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   // Unlock procedural audio after the first gesture (autoplay policy).
   useEffect(() => {
     const unlock = () => {
-      void music.unlock();
       void gameAudio.unlock().then(() => {
         if (gameAudio.isUnlocked()) setAudioNeedsUnlock(false);
       });
@@ -1563,6 +1577,70 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     setPassNudgeOpen(true);
   }, [hasTalked, gameStore.sessionStats.totalKills, gameStore.pass]);
 
+  // Closing a panel by mouse must restore aim without another keypress.
+  const blocked = Boolean(
+    dialogueNpc ||
+    marketOpen ||
+    economyOpen ||
+    socialOpen ||
+    skillsOpen ||
+    passOpen ||
+    questOpen ||
+    leaderboardOpen ||
+    activeCutscene ||
+    pendingBrief ||
+    shopOpen ||
+    safehouseOpen ||
+    gfxOpen ||
+    aiPanelOpen ||
+    controlsOpen ||
+    isDead
+  );
+  React.useLayoutEffect(() => {
+    inputGate.set('panels', blocked || isDriving);
+    return () => inputGate.set('panels', false);
+  }, [blocked, isDriving]);
+
+  useEffect(() => {
+    if (blocked || isDriving) return;
+    const stop = bindTrigger(
+      () => shoot.current(),
+      gun.weaponType === 'rifle' ? attackCooldownMs(gun.fireRate) : 0
+    );
+    const startAim = (event: MouseEvent) => {
+      if (
+        event.button === 2 &&
+        document.pointerLockElement &&
+        !inputGate.blocked &&
+        !['melee', 'throwable', 'consumable'].includes(gun.weaponType)
+      )
+        aiming.current = true;
+    };
+    const reset = () => {
+      aiming.current = false;
+    };
+    const up = (event: MouseEvent) => {
+      if (event.button === 2) reset();
+    };
+    const context = (event: MouseEvent) => {
+      if (document.pointerLockElement) event.preventDefault();
+    };
+    window.addEventListener('mousedown', startAim);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('blur', reset);
+    document.addEventListener('pointerlockchange', reset);
+    window.addEventListener('contextmenu', context);
+    return () => {
+      stop();
+      reset();
+      window.removeEventListener('mousedown', startAim);
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('pointerlockchange', reset);
+      window.removeEventListener('contextmenu', context);
+    };
+  }, [blocked, isDriving, gun.id, gun.weaponType, gun.fireRate]);
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (
@@ -1570,24 +1648,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         e.target instanceof HTMLTextAreaElement
       )
         return;
-      const blocked =
-        dialogueOpenRef.current ||
-        marketOpenRef.current ||
-        economyOpenRef.current ||
-        socialOpenRef.current ||
-        skillsOpenRef.current ||
-        passOpenRef.current ||
-        questOpenRef.current ||
-        leaderboardOpenRef.current ||
-        cutsceneRef.current ||
-        Boolean(pendingBrief) ||
-        shopOpen ||
-        safehouseOpenRef.current ||
-        gfxOpenRef.current ||
-        aiPanelOpen ||
-        drivingRef.current;
-      inputGate.set('panels', blocked);
-
       // Graphics settings (always available, even when other panels open — toggle)
       if (e.code === GFX_KEY && !e.repeat) {
         setGfxOpen((v) => {
@@ -1717,7 +1777,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         s.setPvpEnabled(!s.pvpEnabled);
         gameAudio.play('siren', 0.12);
       } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) {
-        setMuted(gameAudio.toggleMute());
+        if (!e.repeat) toggleAudio();
       } else if (e.code === 'KeyJ') {
         void requestAiContract();
       } else if (
@@ -1819,8 +1879,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       }
     };
 
-    const handleMouseDown = (event: MouseEvent) => {
-      if (event.button !== 0) return;
+    shoot.current = () => {
       if (inputGate.blocked) return;
       if (!document.pointerLockElement) return;
       if (useGameStore.getState().playerStats.health <= 0) return;
@@ -1934,8 +1993,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       const headshot = landed && shot.headshot;
       if (weapon.weaponType !== 'melee') {
         const from = originRef.current;
+        // Render from the right hand, while ballistics follow the centered sight.
+        const yaw = playerRotRef.current;
+        const muzzle = playerPosRef.current.clone();
+        muzzle.y = from.y - 0.32;
+        muzzle.x += 0.29 * Math.cos(yaw);
+        muzzle.z -= 0.29 * Math.sin(yaw);
+        muzzle.addScaledVector(aimRef.current, 0.62);
         if (shot.impactPoint) {
-          pushFire(from, shot.impactPoint);
+          pushFire(muzzle, shot.impactPoint);
           pushImpact(shot.impactPoint, true);
           pushDamage(
             shot.impactPoint,
@@ -1947,13 +2013,13 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           const end = new THREE.Vector3()
             .copy(from)
             .addScaledVector(aimRef.current, wall);
-          pushFire(from, end);
+          pushFire(muzzle, end);
           if (wall < weapon.range) pushImpact(end, false);
         }
       }
       if (headshot) gameAudio.play('headshot', 0.5);
       else if (landed) gameAudio.play('hit', crit ? 0.35 : 0.22);
-      if (gfxTier === 'safe') return;
+
       reticle.current?.animate(
         [
           {
@@ -1977,16 +2043,18 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     };
 
     window.addEventListener('keydown', handleKey);
-    window.addEventListener('mousedown', handleMouseDown);
+
     return () => {
       window.removeEventListener('keydown', handleKey);
-      window.removeEventListener('mousedown', handleMouseDown);
+      shoot.current = () => {};
     };
     // Every piece of state the handlers read must be a dep — otherwise the
     // listeners keep a stale snapshot (e.g. controlsOpen stuck true blocked
     // firing forever after the controls card closed).
   }, [
     gfxTier,
+    blocked,
+    toggleAudio,
     mags,
     slots,
     aiPanelOpen,
@@ -2086,6 +2154,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               <StaticWorldColliders />
               <MMOPlayer
                 key={spawnKey}
+                aiming={aiming}
                 pitchRef={pitchRef}
                 playerId={playerId}
                 onUpdate={handlePlayerUpdate}
@@ -2176,6 +2245,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             <ThirdPersonCamera
               targetRef={playerPosRef}
               rotationRef={playerRotRef}
+              aiming={aiming}
               pitchRef={pitchRef}
               aimRef={aimRef}
               originRef={originRef}
@@ -2265,16 +2335,32 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       <LoadingScreen />
       {!isDead && !isDriving && !controlsOpen && !activeCutscene && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-white">
-          <div ref={reticle} className="drop-shadow-[0_1px_2px_black]">
+          <div ref={reticle} data-reticle className="text-cyan-200">
             <svg
-              width="26"
-              height="26"
-              viewBox="0 0 26 26"
-              stroke="currentColor"
-              strokeWidth="2"
+              width="38"
+              height="38"
+              viewBox="0 0 38 38"
+              fill="none"
+              strokeLinecap="round"
             >
-              <path d="M1 13h6m12 0h6M13 1v6m0 12v6" />
-              <circle cx="13" cy="13" r="1" />
+              <path
+                d="M3 19h9m14 0h9M19 3v9m0 14v9"
+                stroke="black"
+                strokeWidth="5"
+              />
+              <path
+                d="M3 19h9m14 0h9M19 3v9m0 14v9"
+                stroke="currentColor"
+                strokeWidth="2.5"
+              />
+              <circle
+                cx="19"
+                cy="19"
+                r="2.6"
+                stroke="black"
+                strokeWidth="1.5"
+                fill="white"
+              />
             </svg>
           </div>
           <div ref={hitmarker} className="absolute opacity-0">
@@ -2353,6 +2439,13 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
 
       <MMOHUD
         compact={pointerLocked}
+        muted={muted}
+        toggleAudio={toggleAudio}
+        scoreOn={scoreOn}
+        toggleScore={() => {
+          if (!scoreOn) void music.unlock();
+          setScoreOn(!scoreOn);
+        }}
         health={gameStore.playerStats.health}
         stamina={staminaRef.current}
         mana={100}

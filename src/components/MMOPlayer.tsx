@@ -25,6 +25,7 @@ import type { AvatarParts } from '../game/avatarParts';
 
 interface MMOPlayerProps {
   playerId: string;
+  aiming: React.MutableRefObject<boolean>;
   pitchRef: React.MutableRefObject<number>;
   onUpdate: (position: THREE.Vector3, rotation: number) => void;
   flashApi?: React.MutableRefObject<(() => void) | null>;
@@ -54,6 +55,7 @@ interface MMOPlayerProps {
 }
 
 const MMOPlayer: React.FC<MMOPlayerProps> = ({
+  aiming,
   pitchRef,
   onUpdate,
   flashApi,
@@ -177,8 +179,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     };
 
     const handleMouseMove = (e: MouseEvent) => {
-      if (isPointerLocked.current) {
-        const s = readMouseSensitivity();
+      if (isPointerLocked.current && !inputGate.blocked) {
+        const s = readMouseSensitivity() * (aiming.current ? 0.64 : 1);
         mouseX.current -= e.movementX * 0.002 * s;
         mouseY.current = Math.max(
           -0.75,
@@ -215,7 +217,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       gl.domElement.removeEventListener('mousemove', handleMouseMove);
       gl.domElement.removeEventListener('click', handleClick);
     };
-  }, [gl]);
+  }, [gl, aiming]);
 
   useFrame((_, elapsed) => {
     const delta = Math.min(elapsed, 0.25) * frameTimeScale();
@@ -501,6 +503,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
           <CharacterModel
             speedRef={speedRef}
             flashRef={flash}
+            aiming={aiming}
             fireRef={fire}
             tint={tint}
             accent={accent}

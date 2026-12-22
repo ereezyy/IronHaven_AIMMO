@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { Vector3 } from 'three';
 import {
   CITY_BUILDINGS,
   CITY_STREET_LIGHTS,
   CITY_RADIUS,
 } from '../game/cityLayout';
-import { gameAudio } from '../lib/gameAudio';
 
 export interface HudObjective {
   id: string;
@@ -15,6 +14,10 @@ export interface HudObjective {
 
 interface MMOHUDProps {
   compact?: boolean;
+  muted: boolean;
+  scoreOn: boolean;
+  toggleAudio: () => void;
+  toggleScore: () => void;
   health: number;
   stamina: number;
   mana: number;
@@ -206,6 +209,10 @@ const Icon: React.FC<{ name: string; size?: number; className?: string }> = ({
 
 const MMOHUD: React.FC<MMOHUDProps> = ({
   compact,
+  muted,
+  scoreOn,
+  toggleAudio,
+  toggleScore,
   health,
   stamina,
   mana: _mana,
@@ -422,7 +429,22 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
       <div
         className={`absolute top-4 right-4 ${compact ? 'origin-top-right scale-75 pointer-events-none' : ''}`}
       >
-        <AudioToggle />
+        <div className="mb-2 flex justify-end gap-2 text-white text-xs font-mono uppercase">
+          <button
+            className="bg-black/80 px-2 py-1 border border-neutral-700 uppercase"
+            onClick={toggleAudio}
+            aria-pressed={!muted}
+          >
+            {muted ? 'Muted' : 'Audio on'} [M]
+          </button>
+          <button
+            className="bg-black/80 px-2 py-1 border border-neutral-700 uppercase"
+            onClick={toggleScore}
+            aria-pressed={scoreOn}
+          >
+            Music {scoreOn ? 'on' : 'off'}
+          </button>
+        </div>
         <div className={`${PANEL} p-4`}>
           <div className={`${LABEL} mb-3`}>district map</div>
           <Minimap
@@ -440,9 +462,12 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
           <div className={`${PANEL} p-3`}>
             <div className={`${LABEL} mb-2`}>objective</div>
             <div className="space-y-2 text-[11px] text-neutral-300">
-              {streetObjectives.filter((o) => !o.done).slice(0, 1).map((o) => (
-                <Objective key={o.id} label={o.label} done={o.done} />
-              ))}
+              {streetObjectives
+                .filter((o) => !o.done)
+                .slice(0, 1)
+                .map((o) => (
+                  <Objective key={o.id} label={o.label} done={o.done} />
+                ))}
             </div>
           </div>
         </div>
@@ -450,23 +475,5 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
     </div>
   );
 };
-
-function AudioToggle() {
-  const [muted, setMuted] = useState(() => gameAudio.isMuted());
-
-  return (
-    <button
-      onClick={() => {
-        const m = gameAudio.toggleMute();
-        setMuted(m);
-      }}
-      className="mb-2 ml-auto block text-[11px] tracking-[0.18em] uppercase px-2 py-1 border border-[#2a2c30] bg-black/60 backdrop-blur-sm hover:border-[#555] transition-colors"
-      style={{ color: muted ? '#555' : '#c03a30' }}
-      title={muted ? 'Unmute audio' : 'Mute audio'}
-    >
-      {muted ? '♪ muted' : '♪ audio on'}
-    </button>
-  );
-}
 
 export default MMOHUD;
