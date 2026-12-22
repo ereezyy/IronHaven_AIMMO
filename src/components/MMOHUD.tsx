@@ -13,7 +13,10 @@ export interface HudObjective {
 }
 
 interface MMOHUDProps {
+  /** When true, hide on-demand panels (map / audio). At-rest chrome stays. */
   compact?: boolean;
+  /** Toggle district map (Key M map panel — separate from mute). */
+  showMap?: boolean;
   muted: boolean;
   scoreOn: boolean;
   toggleAudio: () => void;
@@ -27,9 +30,13 @@ interface MMOHUDProps {
   money: number;
   reputation: number;
   wanted: number;
+  /** District heat 0–5 (Badass Pass). Shown only when > 0. */
+  heat?: number;
   kills: number;
   weaponName?: string;
   weaponDamage?: number;
+  /** Ammo in mag / max, or null for melee/consumable. */
+  ammoLabel?: string | null;
   objectives?: HudObjective[];
   playerPosRef?: React.MutableRefObject<Vector3>;
   playerRotRef?: React.MutableRefObject<number>;
@@ -207,8 +214,65 @@ const Icon: React.FC<{ name: string; size?: number; className?: string }> = ({
   </svg>
 );
 
+/** Spire bearing compass — map centre is the Spire at (0,0). */
+const SpireCompass: React.FC<{
+  playerPosRef?: React.MutableRefObject<Vector3>;
+  playerRotRef?: React.MutableRefObject<number>;
+}> = ({ playerPosRef, playerRotRef }) => {
+  const needle = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      if (!needle.current) return;
+      const px = playerPosRef?.current.x ?? 0;
+      const pz = playerPosRef?.current.z ?? 0;
+      const facing = playerRotRef?.current ?? 0;
+      // Bearing from player to Spire (origin), relative to facing.
+      const toSpire = Math.atan2(-px, -pz);
+      const rel = ((toSpire - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      needle.current.style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [playerPosRef, playerRotRef]);
+
+  return (
+    <div
+      className="pointer-events-none flex flex-col items-center"
+      aria-label="Spire compass"
+    >
+      <div
+        className="relative h-9 w-9 rounded-full border border-[#2a2d33] bg-black/55"
+        style={{ boxShadow: '0 0 12px #c03a3044' }}
+      >
+        <div
+          ref={needle}
+          className="absolute inset-0 flex items-start justify-center pt-1"
+          style={{ transformOrigin: '50% 50%' }}
+        >
+          <div
+            className="h-2.5 w-1.5"
+            style={{
+              clipPath: 'polygon(50% 0, 100% 100%, 0 100%)',
+              background: '#c03a30',
+            }}
+          />
+        </div>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="h-1 w-1 rounded-full bg-neutral-400" />
+        </div>
+      </div>
+      <div className="mt-1 text-[9px] tracking-[0.35em] uppercase text-neutral-500">
+        spire
+      </div>
+    </div>
+  );
+};
+
 const MMOHUD: React.FC<MMOHUDProps> = ({
   compact,
+  showMap = false,
   muted,
   scoreOn,
   toggleAudio,
@@ -216,15 +280,17 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
   health,
   stamina,
   mana: _mana,
-  level,
-  experience,
-  maxExperience,
+  level: _level,
+  experience: _experience,
+  maxExperience: _maxExperience,
   money,
   reputation,
-  wanted,
+  wanted: _wanted,
+  heat = 0,
   kills,
   weaponName,
-  weaponDamage,
+  weaponDamage: _weaponDamage,
+  ammoLabel,
   objectives,
   playerPosRef,
   playerRotRef,
@@ -232,10 +298,10 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
   staminaRef,
   npcBlipsRef,
 }) => {
-  const PANEL = 'border border-[#222428] bg-black/60 backdrop-blur-sm';
+  const PANEL = 'border border-[#222428] bg-black/55 backdrop-blur-sm';
   const LABEL = 'text-[10px] tracking-[0.3em] uppercase text-neutral-500';
   const staminaBarRef = useRef<HTMLDivElement>(null);
-  const staminaLabelRef = useRef<HTMLSpanElement>(null);
+  const healthBarRef = useRef<HTMLDivElement>(null);
 
   // Poll stamina from the player controller without React re-renders.
   useEffect(() => {
@@ -250,63 +316,16 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
       if (staminaBarRef.current) {
         staminaBarRef.current.style.width = `${v}%`;
       }
-      if (staminaLabelRef.current) {
-        staminaLabelRef.current.textContent = `${Math.round(v)}/100`;
-      }
     };
     tick();
     return () => cancelAnimationFrame(raf);
   }, [staminaRef]);
 
-  const Objective: React.FC<{ label: string; done: boolean }> = ({
-    label,
-    done,
-  }) => (
-    <div className="flex items-center gap-2">
-      <span style={{ color: done ? '#5a5d62' : '#c03a30' }}>
-        {done ? '\u00d7' : '\u2014'}
-      </span>
-      <span className={done ? 'text-neutral-600 line-through' : ''}>
-        {label}
-      </span>
-    </div>
-  );
-
-  const Bar: React.FC<{
-    label: string;
-    value: number;
-    max: number;
-    accent: string;
-    icon?: string;
-    barRef?: React.RefObject<HTMLDivElement>;
-    valueRef?: React.RefObject<HTMLSpanElement>;
-  }> = ({ label, value, max, accent, icon, barRef, valueRef }) => (
-    <div>
-      <div className="flex items-center justify-between mb-1">
-        <span className="flex items-center gap-1.5">
-          {icon && (
-            <span style={{ color: accent }}>
-              <Icon name={icon} size={11} />
-            </span>
-          )}
-          <span className={LABEL}>{label}</span>
-        </span>
-        <span ref={valueRef} className="text-[10px] text-neutral-300">
-          {Math.round(value)}/{max}
-        </span>
-      </div>
-      <div className="h-[2px] w-full" style={{ background: '#1f1f22' }}>
-        <div
-          ref={barRef}
-          className="h-full transition-all duration-300"
-          style={{
-            width: `${Math.max(0, Math.min(100, (value / max) * 100))}%`,
-            background: accent,
-          }}
-        />
-      </div>
-    </div>
-  );
+  useEffect(() => {
+    if (healthBarRef.current) {
+      healthBarRef.current.style.width = `${Math.max(0, Math.min(100, health))}%`;
+    }
+  }, [health]);
 
   const streetObjectives =
     objectives ??
@@ -328,148 +347,142 @@ const MMOHUD: React.FC<MMOHUDProps> = ({
       },
     ] satisfies HudObjective[]);
 
+  const activeObjective = streetObjectives.find((o) => !o.done);
+
+  // Badass Pass Phase 1 — at rest: HP/stamina, weapon/ammo, one objective, compass.
   return (
-    <div className="font-mono">
-      <div
-        className={`absolute top-4 left-4 space-y-2 ${compact ? 'origin-top-left scale-75 pointer-events-none' : ''}`}
-      >
-        <div className={`${PANEL} p-4 min-w-[300px]`}>
-          <div className="flex items-baseline justify-between mb-4">
-            <span className="text-[13px] tracking-[0.2em] uppercase text-neutral-200">
-              level <span style={{ color: '#c03a30' }}>{level}</span>
+    <div className="pointer-events-none font-mono">
+      {/* Top-left: one objective line */}
+      <div className="absolute top-4 left-4 z-[20] max-w-[min(320px,70vw)]">
+        {activeObjective && (
+          <div className={`${PANEL} px-3 py-2`}>
+            <div className={LABEL}>objective</div>
+            <div className="mt-1 text-[12px] text-neutral-200 tracking-wide">
+              {activeObjective.label}
+            </div>
+          </div>
+        )}
+        {heat > 0 && (
+          <div
+            className={`${PANEL} mt-2 inline-flex items-center gap-2 px-3 py-1.5`}
+          >
+            <span className={LABEL}>heat</span>
+            <span className="flex gap-1" aria-label={`Heat ${heat}`}>
+              {Array.from({ length: 5 }, (_, i) => (
+                <span
+                  key={i}
+                  className="h-2 w-2 rounded-full"
+                  style={{
+                    background: i < heat ? '#c03a30' : '#1f1f22',
+                    boxShadow: i < heat ? '0 0 6px #c03a30aa' : undefined,
+                  }}
+                />
+              ))}
             </span>
-          </div>
-
-          <div className="space-y-3">
-            <Bar
-              label="Health"
-              value={health}
-              max={100}
-              accent="#c03a30"
-              icon="health"
-            />
-            <Bar
-              label="Stamina"
-              value={stamina}
-              max={100}
-              accent="#cfcfd2"
-              icon="stamina"
-              barRef={staminaBarRef}
-              valueRef={staminaLabelRef}
-            />
-          </div>
-
-          {weaponName && (
-            <div className="mt-3 pt-3 border-t border-[#1a1c1f] flex items-center justify-between text-[11px]">
-              <span className="flex items-center gap-1.5 text-neutral-500">
-                <Icon name="fist" size={11} />
-                ARMED
-              </span>
-              <span className="text-neutral-200">
-                {weaponName}
-                {weaponDamage != null && (
-                  <span className="ml-2 text-neutral-500">
-                    {weaponDamage} dmg
-                  </span>
-                )}
-              </span>
-            </div>
-          )}
-
-          <div className="mt-4 pt-4 border-t border-[#1a1c1f]">
-            <Bar
-              label="Experience"
-              value={experience}
-              max={maxExperience}
-              accent="#8a3b34"
-              icon="rep"
-            />
-          </div>
-        </div>
-
-        {!compact && (
-          <div className={`${PANEL} p-3`}>
-            <div className={`${LABEL} mb-2`}>street</div>
-            <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-[11px] text-neutral-300">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-neutral-500">
-                  <Icon name="cash" size={11} />
-                  CASH
-                </span>
-                <span style={{ color: '#b0863a' }}>${money}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-neutral-500">
-                  <Icon name="rep" size={11} />
-                  REP
-                </span>
-                <span>{reputation}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-neutral-500">
-                  <Icon name="kills" size={11} />
-                  KILLS
-                </span>
-                <span>{kills}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-neutral-500">
-                  <Icon name="wanted" size={11} />
-                  WANTED
-                </span>
-                <span style={{ color: wanted > 0 ? '#c03a30' : '#5a5d62' }}>
-                  {'\u2605'.repeat(wanted) || '—'}
-                </span>
-              </div>
-            </div>
           </div>
         )}
       </div>
 
-      <div
-        className={`absolute top-4 right-4 ${compact ? 'origin-top-right scale-75 pointer-events-none' : ''}`}
-      >
-        <div className="mb-2 flex justify-end gap-2 text-white text-xs font-mono uppercase">
-          <button
-            className="bg-black/80 px-2 py-1 border border-neutral-700 uppercase"
-            onClick={toggleAudio}
-            aria-pressed={!muted}
-          >
-            {muted ? 'Muted' : 'Audio on'} [M]
-          </button>
-          <button
-            className="bg-black/80 px-2 py-1 border border-neutral-700 uppercase"
-            onClick={toggleScore}
-            aria-pressed={scoreOn}
-          >
-            Music {scoreOn ? 'on' : 'off'}
-          </button>
-        </div>
-        <div className={`${PANEL} p-4`}>
-          <div className={`${LABEL} mb-3`}>district map</div>
-          <Minimap
-            playerPosRef={playerPosRef}
-            playerRotRef={playerRotRef}
-            otherPlayers={otherPlayers}
-            npcBlipsRef={npcBlipsRef}
-          />
+      {/* Top-centre: Spire compass */}
+      <div className="absolute top-4 left-1/2 z-[20] -translate-x-1/2">
+        <SpireCompass playerPosRef={playerPosRef} playerRotRef={playerRotRef} />
+      </div>
+
+      {/* Bottom-left: grouped vitals */}
+      <div className="absolute bottom-6 left-4 z-[20] w-[220px]">
+        <div className={`${PANEL} space-y-2 px-3 py-2.5`}>
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-neutral-500">
+                <Icon name="health" size={11} />
+                <span className={LABEL}>hp</span>
+              </span>
+              <span className="text-[10px] text-neutral-400">
+                {Math.round(health)}
+              </span>
+            </div>
+            <div className="h-[3px] w-full bg-[#1f1f22]">
+              <div
+                ref={healthBarRef}
+                className="h-full"
+                style={{
+                  width: `${Math.max(0, Math.min(100, health))}%`,
+                  background: '#c03a30',
+                }}
+              />
+            </div>
+          </div>
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-neutral-500">
+                <Icon name="stamina" size={11} />
+                <span className={LABEL}>stamina</span>
+              </span>
+            </div>
+            <div className="h-[3px] w-full bg-[#1f1f22]">
+              <div
+                ref={staminaBarRef}
+                className="h-full"
+                style={{
+                  width: `${Math.max(0, Math.min(100, stamina))}%`,
+                  background: '#cfcfd2',
+                }}
+              />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Contracts sit above ability hotbar + chat; leave bottom-center clear. */}
-      {!compact && (
-        <div className="absolute bottom-24 right-4 max-w-[280px] z-[20]">
-          <div className={`${PANEL} p-3`}>
-            <div className={`${LABEL} mb-2`}>objective</div>
-            <div className="space-y-2 text-[11px] text-neutral-300">
-              {streetObjectives
-                .filter((o) => !o.done)
-                .slice(0, 1)
-                .map((o) => (
-                  <Objective key={o.id} label={o.label} done={o.done} />
-                ))}
-            </div>
+      {/* Bottom-right: weapon + ammo */}
+      <div className="absolute bottom-6 right-4 z-[20] min-w-[160px]">
+        <div className={`${PANEL} px-3 py-2.5`}>
+          <div className="flex items-center justify-between gap-4 text-[12px]">
+            <span className="flex items-center gap-1.5 text-neutral-500">
+              <Icon name="fist" size={11} />
+              <span className={LABEL}>armed</span>
+            </span>
+            <span className="text-neutral-100">{weaponName ?? '—'}</span>
           </div>
+          {ammoLabel != null && (
+            <div className="mt-1 text-right font-mono text-[13px] tracking-wider text-neutral-300">
+              {ammoLabel}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* On-demand: audio + map (hidden while aiming / looking) */}
+      {!compact && (
+        <div className="pointer-events-auto absolute top-4 right-4 z-[25] space-y-2">
+          <div className="flex justify-end gap-2 text-[10px] uppercase tracking-wider text-white">
+            <button
+              type="button"
+              className="border border-neutral-700 bg-black/80 px-2 py-1"
+              onClick={toggleAudio}
+              aria-pressed={!muted}
+            >
+              {muted ? 'Muted' : 'Audio'} [M]
+            </button>
+            <button
+              type="button"
+              className="border border-neutral-700 bg-black/80 px-2 py-1"
+              onClick={toggleScore}
+              aria-pressed={scoreOn}
+            >
+              Score {scoreOn ? 'on' : 'off'}
+            </button>
+          </div>
+          {showMap && (
+            <div className={`${PANEL} p-3`}>
+              <div className={`${LABEL} mb-2`}>district map</div>
+              <Minimap
+                playerPosRef={playerPosRef}
+                playerRotRef={playerRotRef}
+                otherPlayers={otherPlayers}
+                npcBlipsRef={npcBlipsRef}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

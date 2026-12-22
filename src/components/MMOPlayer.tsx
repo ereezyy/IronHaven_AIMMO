@@ -18,6 +18,7 @@ import {
 } from '../game/physicsColliders';
 import { approachSpeed, canJump, COYOTE_TIME, runSpeed } from '../game/runner';
 import { readMouseSensitivity } from '../game/mouseSettings';
+import { bindMouseLook } from '../game/mouseLook';
 import { inputGate } from '../game/inputGate';
 import { frameTimeScale } from '../game/feedback';
 import type { GearLevel, ArchetypeId } from '../game/character';
@@ -26,6 +27,7 @@ import type { AvatarParts } from '../game/avatarParts';
 interface MMOPlayerProps {
   playerId: string;
   aiming: React.MutableRefObject<boolean>;
+  onLook: (active: boolean) => void;
   pitchRef: React.MutableRefObject<number>;
   onUpdate: (position: THREE.Vector3, rotation: number) => void;
   flashApi?: React.MutableRefObject<(() => void) | null>;
@@ -56,6 +58,7 @@ interface MMOPlayerProps {
 
 const MMOPlayer: React.FC<MMOPlayerProps> = ({
   aiming,
+  onLook,
   pitchRef,
   onUpdate,
   flashApi,
@@ -171,53 +174,19 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
   const mouseX = useRef(0);
   const mouseY = useRef(0);
-  const isPointerLocked = useRef(false);
-
-  React.useEffect(() => {
-    const handlePointerLockChange = () => {
-      isPointerLocked.current = document.pointerLockElement === gl.domElement;
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (isPointerLocked.current && !inputGate.blocked) {
-        const s = readMouseSensitivity() * (aiming.current ? 0.64 : 1);
-        mouseX.current -= e.movementX * 0.002 * s;
+  React.useEffect(
+    () =>
+      bindMouseLook(gl.domElement, onLook, (dx, dy) => {
+        const scale =
+          0.002 * readMouseSensitivity() * (aiming.current ? 0.64 : 1);
+        mouseX.current -= dx * scale;
         mouseY.current = Math.max(
           -0.75,
-          Math.min(0.38, mouseY.current - e.movementY * 0.002 * s)
+          Math.min(0.38, mouseY.current - dy * scale)
         );
-      }
-    };
-
-    const handleClick = () => {
-      // After WebGL context loss the canvas may be detached from the document
-      // briefly — requestPointerLock then rejects with WrongDocumentError.
-      const el = gl.domElement;
-      if (!el.isConnected) return;
-      try {
-        const result = el.requestPointerLock();
-        // Spec returns a Promise in modern browsers; swallow rejections.
-        if (result && typeof (result as Promise<void>).catch === 'function') {
-          (result as Promise<void>).catch(() => {});
-        }
-      } catch {
-        // ignore — user can click again once the canvas is reattached
-      }
-    };
-
-    document.addEventListener('pointerlockchange', handlePointerLockChange);
-    gl.domElement.addEventListener('mousemove', handleMouseMove);
-    gl.domElement.addEventListener('click', handleClick);
-
-    return () => {
-      document.removeEventListener(
-        'pointerlockchange',
-        handlePointerLockChange
-      );
-      gl.domElement.removeEventListener('mousemove', handleMouseMove);
-      gl.domElement.removeEventListener('click', handleClick);
-    };
-  }, [gl, aiming]);
+      }),
+    [gl, aiming, onLook]
+  );
 
   useFrame((_, elapsed) => {
     const delta = Math.min(elapsed, 0.25) * frameTimeScale();

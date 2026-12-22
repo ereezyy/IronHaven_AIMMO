@@ -15,7 +15,7 @@ interface LocationTitleProps {
 const LocationTitle: React.FC<LocationTitleProps> = ({
   title,
   subtitle,
-  durationMs = 3200,
+  durationMs = 1500,
   accent = '#c03a30',
   onDone,
 }) => {

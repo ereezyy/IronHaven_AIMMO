@@ -9,6 +9,8 @@ export interface WorldZone {
   radius: number;
   label: string;
   color: string;
+  /** Street voice line under the zone splash. */
+  tagline?: string;
 }
 
 export const WORLD_ZONES: WorldZone[] = [
@@ -19,6 +21,7 @@ export const WORLD_ZONES: WorldZone[] = [
     radius: 14,
     label: 'Spawn Sanctum',
     color: '#3f7d4e',
+    tagline: "You're only safe on paper.",
   },
   {
     id: 'pve_north',
@@ -27,6 +30,7 @@ export const WORLD_ZONES: WorldZone[] = [
     radius: 32,
     label: 'Dead Circuit',
     color: '#c9a15a',
+    tagline: "The grid's dead. The competition isn't.",
   },
   {
     id: 'pvp_arena',
@@ -35,6 +39,7 @@ export const WORLD_ZONES: WorldZone[] = [
     radius: 30,
     label: 'Blood Grid',
     color: '#c03a30',
+    tagline: 'Two walk in. The grid keeps one.',
   },
   {
     id: 'pvp_rooftops',
@@ -43,6 +48,7 @@ export const WORLD_ZONES: WorldZone[] = [
     radius: 24,
     label: 'Neon Killbox',
     color: '#ff2d6b',
+    tagline: "Everybody's watching. Everybody's armed.",
   },
   {
     id: 'boss_crater',
@@ -51,6 +57,7 @@ export const WORLD_ZONES: WorldZone[] = [
     radius: 22,
     label: 'Titan Crater',
     color: '#a855f7',
+    tagline: 'Something built the crater.',
   },
 ];
 

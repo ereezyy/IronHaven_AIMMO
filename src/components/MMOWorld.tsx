@@ -47,7 +47,7 @@ const Ground: React.FC<{ light: boolean }> = ({ light }) => {
           signs and street lamps mirror in the street — the single biggest
           "modern game" realism cue for a night city. */}
       {light ? (
-        <meshStandardMaterial map={map} color="#797e89" roughness={0.82} />
+        <meshStandardMaterial map={map} color="#797e89" roughness={0.45} />
       ) : (
         <MeshReflectorMaterial
           map={map}
@@ -55,7 +55,7 @@ const Ground: React.FC<{ light: boolean }> = ({ light }) => {
           roughnessMap={roughnessMap}
           color="#565b66"
           metalness={0.4}
-          roughness={1}
+          roughness={0.45}
           mirror={0.45}
           resolution={512}
           blur={[300, 100]}
