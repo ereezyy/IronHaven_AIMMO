@@ -654,7 +654,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     maxHealth: number;
   } | null>(null);
   const [bossTitle, setBossTitle] = useState<string | null>(null);
-  const prevBossName = useRef<string | null>(null);
+  const bossName = bossBar?.name ?? null;
   const [deathPenalty, setDeathPenalty] = useState(0);
   const deathHandled = useRef(false);
   const isDead = gameStore.playerStats.health <= 0;
@@ -850,17 +850,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     return () => window.clearInterval(id);
   }, []);
 
-  // Slam the boss title once when a boss first aggros.
+  // Health updates must not cancel the title's dismissal.
   useEffect(() => {
-    const name = bossBar?.name ?? null;
-    if (name && name !== prevBossName.current) {
-      setBossTitle(name);
-      const t = window.setTimeout(() => setBossTitle(null), 2200);
-      prevBossName.current = name;
-      return () => window.clearTimeout(t);
-    }
-    if (!name) prevBossName.current = null;
-  }, [bossBar]);
+    setBossTitle(bossName);
+    if (!bossName) return;
+    const t = window.setTimeout(() => setBossTitle(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [bossName]);
+
+  const clearZoneSplash = useCallback(() => setZoneSplash(null), []);
 
   // Track pointer lock for "click to resume" banner.
   useEffect(() => {
@@ -2788,11 +2786,11 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         />
       )}
 
-      {zoneSplash && !activeCutscene && (
+      {zoneSplash && !activeCutscene && !controlsOpen && (
         <LocationTitle
           title={zoneSplash.title}
           subtitle={zoneSplash.sub}
-          onDone={() => setZoneSplash(null)}
+          onDone={clearZoneSplash}
         />
       )}
 
@@ -2917,7 +2915,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         </div>
       )}
 
-      {bossTitle && (
+      {bossTitle && !zoneSplash && !activeCutscene && !controlsOpen && (
         <div
           className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 z-40 font-mono text-4xl tracking-[0.25em] uppercase animate-slide-in"
           style={{
