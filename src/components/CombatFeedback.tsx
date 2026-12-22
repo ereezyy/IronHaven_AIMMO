@@ -108,11 +108,21 @@ export function pushDamage(
   crit: boolean
 ): void {
   if (!enabled) return;
-  damageQueue.push({ point: point.clone(), value, crit, atMs: performance.now() });
+  damageQueue.push({
+    point: point.clone(),
+    value,
+    crit,
+    atMs: performance.now(),
+  });
 }
 
 /** Enqueue a gold "+$X" reward number at a world position (kill confirm). */
-export function pushMoney(x: number, y: number, z: number, amount: number): void {
+export function pushMoney(
+  x: number,
+  y: number,
+  z: number,
+  amount: number
+): void {
   if (!enabled) return;
   damageQueue.push({
     point: new THREE.Vector3(x, y, z),
@@ -152,7 +162,13 @@ const CombatFeedback: React.FC = () => {
         const line = new THREE.Line(geo, mat);
         line.frustumCulled = false;
         line.visible = false;
-        return { line, from: new THREE.Vector3(), to: new THREE.Vector3(), atMs: 0, active: false };
+        return {
+          line,
+          from: new THREE.Vector3(),
+          to: new THREE.Vector3(),
+          atMs: 0,
+          active: false,
+        };
       }),
     []
   );
@@ -179,14 +195,19 @@ const CombatFeedback: React.FC = () => {
     return { flash: paint(true), scorch: paint(false) };
   }, []);
   const marks = useMemo(
-    () => Array.from({ length: 32 }, () => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: maps.scorch, transparent: true, depthWrite: false,
-      }));
-      sprite.scale.setScalar(0.24);
-      sprite.visible = false;
-      return { sprite, atMs: 0 };
-    }),
+    () =>
+      Array.from({ length: 32 }, () => {
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: maps.scorch,
+            transparent: true,
+            depthWrite: false,
+          })
+        );
+        sprite.scale.setScalar(0.24);
+        sprite.visible = false;
+        return { sprite, atMs: 0 };
+      }),
     [maps]
   );
   const nextMark = useRef(0);
@@ -195,10 +216,14 @@ const CombatFeedback: React.FC = () => {
       Array.from({ length: FLASH_POOL }, () => {
         const light = new THREE.PointLight(0xffd7a0, 0, 6, 2);
         light.visible = false;
-        const star = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: maps.flash, transparent: true, blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }));
+        const star = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: maps.flash,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
         star.scale.setScalar(0.35);
         star.visible = false;
         light.add(star);
@@ -268,7 +293,11 @@ const CombatFeedback: React.FC = () => {
     enabled = true;
     return () => {
       enabled = false;
-      queue.length = impactQueue.length = explosionQueue.length = damageQueue.length = 0;
+      queue.length =
+        impactQueue.length =
+        explosionQueue.length =
+        damageQueue.length =
+          0;
       for (const { line } of [...tracers, ...sparks]) {
         line.geometry.dispose();
         (line.material as THREE.LineBasicMaterial).dispose();
@@ -295,7 +324,9 @@ const CombatFeedback: React.FC = () => {
       t.atMs = now;
       t.active = true;
       t.line.visible = true;
-      const pos = t.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const pos = t.line.geometry.getAttribute(
+        'position'
+      ) as THREE.BufferAttribute;
       pos.setXYZ(0, ev.from.x, ev.from.y, ev.from.z);
       pos.setXYZ(1, ev.to.x, ev.to.y, ev.to.z);
       pos.needsUpdate = true;
@@ -331,7 +362,9 @@ const CombatFeedback: React.FC = () => {
         s.active = true;
         s.line.visible = true;
         (s.line.material as THREE.LineBasicMaterial).color.set(color);
-        const pos = s.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const pos = s.line.geometry.getAttribute(
+          'position'
+        ) as THREE.BufferAttribute;
         pos.setXYZ(0, iv.point.x, iv.point.y, iv.point.z);
         pos.setXYZ(
           1,
@@ -380,7 +413,9 @@ const CombatFeedback: React.FC = () => {
         s.active = true;
         s.line.visible = true;
         (s.line.material as THREE.LineBasicMaterial).color.set(0xffb066);
-        const pos = s.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const pos = s.line.geometry.getAttribute(
+          'position'
+        ) as THREE.BufferAttribute;
         pos.setXYZ(0, ex.point.x, ex.point.y, ex.point.z);
         pos.setXYZ(
           1,
@@ -408,7 +443,8 @@ const CombatFeedback: React.FC = () => {
         t.line.visible = false;
         (t.line.material as THREE.LineBasicMaterial).opacity = 0;
       } else {
-        (t.line.material as THREE.LineBasicMaterial).opacity = tracerAlpha(elapsed);
+        (t.line.material as THREE.LineBasicMaterial).opacity =
+          tracerAlpha(elapsed);
       }
     }
     for (const mark of marks) {
@@ -449,9 +485,8 @@ const CombatFeedback: React.FC = () => {
         d.sprite.visible = false;
       } else {
         d.sprite.position.y = d.baseY + damageRise(elapsed);
-        (d.sprite.material as THREE.SpriteMaterial).opacity = damageAlpha(
-          elapsed
-        );
+        (d.sprite.material as THREE.SpriteMaterial).opacity =
+          damageAlpha(elapsed);
       }
     }
   });

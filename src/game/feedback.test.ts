@@ -93,10 +93,9 @@ describe('damage numbers', () => {
 
   it('stays opaque until the last 200ms, then fades to zero', () => {
     expect(damageAlpha(0)).toBeCloseTo(1, 6);
-    expect(damageAlpha(DAMAGE_NUMBER_MS - DAMAGE_NUMBER_FADE_MS - 1)).toBeCloseTo(
-      1,
-      6
-    );
+    expect(
+      damageAlpha(DAMAGE_NUMBER_MS - DAMAGE_NUMBER_FADE_MS - 1)
+    ).toBeCloseTo(1, 6);
     expect(damageAlpha(DAMAGE_NUMBER_MS)).toBeCloseTo(0, 6);
   });
 });
@@ -119,7 +118,6 @@ describe('hitstop', () => {
     expect(frameTimeScale(t0 + 400)).toBe(1);
   });
 });
-
 
 describe('shot feedback envelopes', () => {
   it('rejects mixed clock timestamps and idle recoil', () => {
