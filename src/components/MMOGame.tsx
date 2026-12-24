@@ -43,7 +43,6 @@ import {
 } from '../game/mouseSettings';
 import { resolveBootGfxTier, vfxDensityForTier } from '../lib/playerExperience';
 import {
-  ActiveObjectiveBar,
   AudioUnlockBanner,
   ClickToResume,
   DailyBoardSplash,
@@ -51,7 +50,6 @@ import {
   EmoteBubble,
   GraphicsSettingsPanel,
   PassNudgeBanner,
-  PassValueLine,
   PersistentControlsStrip,
   SessionRecoveryToast,
   WantedHintBar,
@@ -134,10 +132,7 @@ import {
   type GuidedTipsState,
   type TipId,
 } from '../game/guidedTips';
-import {
-  formatPassRemaining,
-  isPassActive as passIsLive,
-} from '../game/subscription';
+import { isPassActive as passIsLive } from '../game/subscription';
 import {
   DISTRICT_DROP_CUTSCENE,
   FIRST_BLOOD_CUTSCENE,
@@ -2458,7 +2453,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       )}
 
       <MMOHUD
-        compact={lookActive}
+        compact
         showMap={showMap}
         muted={muted}
         toggleAudio={toggleAudio}
@@ -2743,40 +2738,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       <KillFeed entries={killFeed} />
 
       <SessionRecoveryToast />
-      <ActiveObjectiveBar
-        objectives={[
-          ...buildStreetObjectives({
-            talked: hasTalked,
-            kills: gameStore.sessionStats.totalKills,
-            money: gameStore.playerStats.money,
-            reputation: gameStore.playerStats.reputation,
-            hasWeapon:
-              gameStore.currentWeaponId !== STARTER_WEAPON_ID ||
-              gameStore.inventory.length > 0,
-            combatSkill: gameStore.playerStats.skills.combat,
-            wanted: gameStore.playerStats.wanted,
-            factionJoined: gameStore.factionId !== 'null',
-          }),
-          ...(aiContract
-            ? [
-                {
-                  id: aiContract.id,
-                  label: aiContract.title,
-                  done: false,
-                },
-              ]
-            : []),
-        ]}
-        hidden={
-          lookActive ||
-          Boolean(activeCutscene) ||
-          controlsOpen ||
-          isDead ||
-          gfxOpen ||
-          questOpen ||
-          Boolean(pendingBrief)
-        }
-      />
+      {/* ActiveObjectiveBar retired: MMOHUD already owns the single at-rest objective line. */}
       <WantedHintBar wanted={gameStore.playerStats.wanted} />
       <ClickToResume
         visible={
@@ -3147,38 +3109,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         </div>
       )}
 
-      {/* Pass strip — under minimap (minimap owns top-right). */}
-      {!lookActive && !activeCutscene && (
-        <button
-          type="button"
-          onClick={() => {
-            passOpenRef.current = true;
-            setPassOpen(true);
-            if (document.pointerLockElement) document.exitPointerLock();
-            gameAudio.play('ui', 0.12);
-          }}
-          className="absolute top-[15.75rem] right-4 z-20 font-mono border px-3 py-2 text-left hover:brightness-110 transition w-[min(220px,40vw)]"
-          style={{
-            borderColor: passIsLive(gameStore.pass) ? COLORS.gold : '#222428',
-            background: 'rgba(0,0,0,0.72)',
-          }}
-        >
-          <div
-            className="text-[9px] tracking-[0.3em] uppercase"
-            style={{
-              color: passIsLive(gameStore.pass) ? COLORS.gold : '#5a5d62',
-            }}
-          >
-            {passIsLive(gameStore.pass) ? 'pass · vip' : 'iron haven pass'}
-          </div>
-          <div className="text-[10px] tracking-[0.12em] uppercase text-neutral-400 mt-0.5">
-            {passIsLive(gameStore.pass)
-              ? `${formatPassRemaining(gameStore.pass)} left · o`
-              : '$1.99/wk · o'}
-          </div>
-          <PassValueLine active={passIsLive(gameStore.pass)} />
-        </button>
-      )}
+      {/* Pass strip is on-demand via O — not part of the at-rest HUD. */}
 
       {/* Compact help — auto-hides once player dismisses or opens a panel. */}
       {!lookActive &&
@@ -3215,70 +3146,72 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           </div>
         )}
 
-      {/* Ability hotbar + weapon hint + SP */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 font-mono flex items-end gap-1.5">
-        {slots.map((item, index) => (
-          <div
-            key={item.id}
-            title={item.name}
-            className={`w-16 h-12 border bg-black/80 flex flex-col items-center justify-center ${item.id === gun.id ? 'border-orange-400 text-orange-200' : 'border-neutral-700 text-neutral-300'}`}
-          >
-            <span className="text-[10px]">{index + 1}</span>
-            <span className="text-[10px] uppercase">
-              {item.weaponType === 'consumable'
-                ? 'stim'
-                : item.weaponType === 'throwable'
-                  ? 'grenade'
-                  : item.weaponType}
-            </span>
-          </div>
-        ))}
-        <div className="w-px h-10 bg-[#222428] mx-0.5" />
-        {gameStore.abilityBar.map((id, i) => {
-          const def = id ? ACTIVE_ABILITIES[id] : null;
-          const readyAt = id ? gameStore.abilityCooldowns[id] || 0 : 0;
-          const cdLeft = Math.max(0, readyAt - Date.now());
-          const onCd = cdLeft > 0;
-          return (
+      {/* Ability hotbar + weapon hint + SP — hidden while looking so at-rest HUD stays at four groups. */}
+      {!lookActive && !activeCutscene && !isDead && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 font-mono flex items-end gap-1.5">
+          {slots.map((item, index) => (
             <div
-              key={i}
-              className="relative w-14 h-14 border flex flex-col items-center justify-center"
-              style={{
-                borderColor: def && !onCd ? def.color : '#222428',
-                background: 'rgba(0,0,0,0.75)',
-              }}
+              key={item.id}
+              title={item.name}
+              className={`w-16 h-12 border bg-black/80 flex flex-col items-center justify-center ${item.id === gun.id ? 'border-orange-400 text-orange-200' : 'border-neutral-700 text-neutral-300'}`}
             >
-              <span
-                className="text-[8px] tracking-[0.15em] uppercase text-center px-0.5 leading-tight"
-                style={{ color: def ? def.color : '#444' }}
-              >
-                {def ? def.name.split(' ')[0] : '—'}
+              <span className="text-[10px]">{index + 1}</span>
+              <span className="text-[10px] uppercase">
+                {item.weaponType === 'consumable'
+                  ? 'stim'
+                  : item.weaponType === 'throwable'
+                    ? 'grenade'
+                    : item.weaponType}
               </span>
-              <span className="absolute top-0.5 right-1 text-[8px] text-neutral-600">
-                {i + 5}
-              </span>
-              {onCd && (
-                <div className="absolute inset-0 bg-black/70 flex items-center justify-center text-[10px] text-neutral-400">
-                  {Math.ceil(cdLeft / 1000)}
-                </div>
-              )}
             </div>
-          );
-        })}
-        {gameStore.playerStats.skillPoints > 0 && (
-          <button
-            onClick={() => {
-              skillsOpenRef.current = true;
-              openedSkillsRef.current = true;
-              setSkillsOpen(true);
-              if (document.pointerLockElement) document.exitPointerLock();
-            }}
-            className="ml-2 border border-[#c03a30] bg-[#c03a30]/15 px-3 py-2 text-[10px] tracking-[0.2em] uppercase text-[#c03a30] animate-pulse"
-          >
-            {gameStore.playerStats.skillPoints} sp · k
-          </button>
-        )}
-      </div>
+          ))}
+          <div className="w-px h-10 bg-[#222428] mx-0.5" />
+          {gameStore.abilityBar.map((id, i) => {
+            const def = id ? ACTIVE_ABILITIES[id] : null;
+            const readyAt = id ? gameStore.abilityCooldowns[id] || 0 : 0;
+            const cdLeft = Math.max(0, readyAt - Date.now());
+            const onCd = cdLeft > 0;
+            return (
+              <div
+                key={i}
+                className="relative w-14 h-14 border flex flex-col items-center justify-center"
+                style={{
+                  borderColor: def && !onCd ? def.color : '#222428',
+                  background: 'rgba(0,0,0,0.75)',
+                }}
+              >
+                <span
+                  className="text-[8px] tracking-[0.15em] uppercase text-center px-0.5 leading-tight"
+                  style={{ color: def ? def.color : '#444' }}
+                >
+                  {def ? def.name.split(' ')[0] : '—'}
+                </span>
+                <span className="absolute top-0.5 right-1 text-[8px] text-neutral-600">
+                  {i + 5}
+                </span>
+                {onCd && (
+                  <div className="absolute inset-0 bg-black/70 flex items-center justify-center text-[10px] text-neutral-400">
+                    {Math.ceil(cdLeft / 1000)}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {gameStore.playerStats.skillPoints > 0 && (
+            <button
+              onClick={() => {
+                skillsOpenRef.current = true;
+                openedSkillsRef.current = true;
+                setSkillsOpen(true);
+                if (document.pointerLockElement) document.exitPointerLock();
+              }}
+              className="ml-2 border border-[#c03a30] bg-[#c03a30]/15 px-3 py-2 text-[10px] tracking-[0.2em] uppercase text-[#c03a30] animate-pulse"
+            >
+              {gameStore.playerStats.skillPoints} sp · k
+            </button>
+          )}
+        </div>
+      )}
 
       {(abilityFlash || lastCrit) && (
         <div
