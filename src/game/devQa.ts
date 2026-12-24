@@ -51,13 +51,24 @@ export interface QaNpcSnap {
   z: number;
 }
 
+export interface QaPreySnap {
+  id: string;
+  defId: string;
+  mood: string;
+  health: number;
+  x: number;
+  z: number;
+}
+
 export interface QaSnapshot {
   player: { x: number; y: number; z: number; yaw: number; pitch: number };
   zone: { id: string; label: string; kind: string };
   health: number;
   money: number;
   kills: number;
+  huntKills: number;
   npcs: QaNpcSnap[];
+  prey: QaPreySnap[];
 }
 
 export interface QaHooks {
@@ -69,6 +80,7 @@ export interface QaHooks {
     pitch: number;
   };
   listNpcs: () => QaNpcSnap[];
+  listPrey: () => QaPreySnap[];
   setLook: (yaw: number, pitch?: number) => void;
   warp: (x: number, y: number, z: number) => void;
   fire: () => void;
@@ -90,6 +102,8 @@ export interface IhQa {
     standoff?: number;
     outsideSafe?: boolean;
   }) => boolean;
+  /** Warp near the nearest living hunt prey. */
+  warpNearPrey: (opts?: { standoff?: number; defIds?: string[] }) => boolean;
   /** Absolute teleport for zone setup (DEV QA). */
   warpTo: (x: number, y: number, z: number) => void;
   fire: () => void;
@@ -164,7 +178,9 @@ export function buildIhQa(hooks: QaHooks): IhQa {
       health: st.playerStats.health,
       money: st.playerStats.money,
       kills: st.sessionStats.totalKills,
+      huntKills: st.sessionStats.huntKills,
       npcs: hooks.listNpcs(),
+      prey: hooks.listPrey(),
     };
   };
 
@@ -195,10 +211,36 @@ export function buildIhQa(hooks: QaHooks): IhQa {
     return false;
   };
 
+  const warpNearPrey: IhQa['warpNearPrey'] = (opts) => {
+    const p = hooks.getPlayer();
+    const standoff = opts?.standoff ?? 4.2;
+    const wanted = opts?.defIds;
+    const list = hooks
+      .listPrey()
+      .filter((pr) => pr.mood !== 'dead' && pr.health > 0)
+      .filter((pr) => !wanted?.length || wanted.includes(pr.defId))
+      .map((pr) => ({
+        pr,
+        d: (pr.x - p.x) ** 2 + (pr.z - p.z) ** 2,
+      }))
+      .sort((a, b) => a.d - b.d);
+    for (const { pr } of list) {
+      const stand = clearStand(pr.x, pr.z, standoff);
+      if (!stand) continue;
+      hooks.warp(stand.x, 1, stand.z);
+      const yaw = yawToward(stand.x, stand.z, pr.x, pr.z);
+      const pitch = pitchToward(1.64, 0.7, standoff);
+      hooks.setLook(yaw, pitch);
+      return true;
+    }
+    return false;
+  };
+
   return {
     snapshot,
     aimNearest,
     warpNear,
+    warpNearPrey,
     warpTo: (x, y, z) => hooks.warp(x, y, z),
     fire: () => {
       setQaLookArmed(true);

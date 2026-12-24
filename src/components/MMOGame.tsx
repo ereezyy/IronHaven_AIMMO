@@ -96,7 +96,7 @@ import { musicState } from '../game/threat';
 import { addHeat, HEAT_DECAY_SECONDS } from '../game/heat';
 import { canLook } from '../game/mouseLook';
 import { bindTrigger } from '../game/trigger';
-import { installDevQa, type QaNpcSnap } from '../game/devQa';
+import { installDevQa, type QaNpcSnap, type QaPreySnap } from '../game/devQa';
 import { music } from '../lib/music';
 import {
   attackCooldownMs,
@@ -662,6 +662,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     null
   );
   const npcRosterRef = useRef<QaNpcSnap[]>([]);
+  const preyRosterRef = useRef<QaPreySnap[]>([]);
   const respawnRef = useRef<() => void>(() => {});
   const cameraShake = useRef(0);
   const playerSpeedRef = useRef(0);
@@ -1092,6 +1093,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         };
       },
       listNpcs: () => npcRosterRef.current.slice(),
+      listPrey: () => preyRosterRef.current.slice(),
       setLook: (yaw, pitch) => {
         lookApi.current?.set(yaw, pitch);
         playerRotRef.current = yaw;
@@ -2341,6 +2343,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             <HuntLayer
               playerPosRef={playerPosRef}
               huntAttackApi={huntAttackApi}
+              rosterRef={preyRosterRef}
             />
 
             {otherPlayers.map((player) => (

@@ -313,15 +313,18 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
 
   useFrame(({ camera }, delta) => {
     const speed = speedRef.current;
+    // Never select TPose — it exists on soldier.glb but is not a locomotion clip.
     const next =
       speed > RUN_SPEED ? 'Run' : speed > WALK_SPEED ? 'Walk' : 'Idle';
 
     if (next !== current.current) {
       const from = actions[current.current];
       const to = actions[next];
-      if (to) {
+      if (to && next !== 'TPose') {
+        to.enabled = true;
+        to.setEffectiveWeight(1);
         to.reset().play();
-        if (from) to.crossFadeFrom(from, 0.25, false);
+        if (from && from !== to) to.crossFadeFrom(from, 0.22, false);
         current.current = next;
       }
     }
