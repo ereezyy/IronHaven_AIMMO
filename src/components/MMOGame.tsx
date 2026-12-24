@@ -1636,6 +1636,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   }, [hasTalked, gameStore.sessionStats.totalKills, gameStore.pass]);
 
   // Closing a panel by mouse must restore aim without another keypress.
+  // ControlsCard is informational only — it must not freeze WASD on first drop.
   const blocked = Boolean(
     dialogueNpc ||
     marketOpen ||
@@ -1651,7 +1652,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     safehouseOpen ||
     gfxOpen ||
     aiPanelOpen ||
-    controlsOpen ||
     isDead
   );
   React.useLayoutEffect(() => {
