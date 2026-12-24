@@ -54,6 +54,15 @@ interface MMOPlayerProps {
   externalPosRef?: React.MutableRefObject<THREE.Vector3>;
   /** When true, locomotion stops and the model plays the death collapse. */
   deadRef?: React.MutableRefObject<boolean>;
+  /** DEV QA: set yaw/pitch without pointer movement. */
+  lookApi?: React.MutableRefObject<{
+    set: (yaw: number, pitch?: number) => void;
+    get: () => { yaw: number; pitch: number };
+  } | null>;
+  /** DEV QA: teleport the kinematic body. */
+  warpApi?: React.MutableRefObject<
+    ((x: number, y: number, z: number) => void) | null
+  >;
 }
 
 const MMOPlayer: React.FC<MMOPlayerProps> = ({
@@ -77,6 +86,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   drivingRef,
   externalPosRef,
   deadRef,
+  lookApi,
+  warpApi,
 }) => {
   const { gl } = useThree();
   const { world } = useRapier();
@@ -174,6 +185,35 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
   const mouseX = useRef(0);
   const mouseY = useRef(0);
+  React.useEffect(() => {
+    if (!lookApi) return;
+    lookApi.current = {
+      set: (yaw, pitch) => {
+        mouseX.current = yaw;
+        if (pitch != null) {
+          mouseY.current = Math.max(-0.75, Math.min(0.38, pitch));
+        }
+      },
+      get: () => ({ yaw: mouseX.current, pitch: mouseY.current }),
+    };
+    return () => {
+      lookApi.current = null;
+    };
+  }, [lookApi]);
+  React.useEffect(() => {
+    if (!warpApi) return;
+    warpApi.current = (x, y, z) => {
+      const body = bodyRef.current;
+      if (!body) return;
+      body.setTranslation({ x, y, z }, true);
+      outPos.current.set(x, y, z);
+      velocity.current.set(0, 0, 0);
+      if (externalPosRef) externalPosRef.current.set(x, y, z);
+    };
+    return () => {
+      warpApi.current = null;
+    };
+  }, [warpApi, externalPosRef]);
   React.useEffect(
     () =>
       bindMouseLook(gl.domElement, onLook, (dx, dy) => {

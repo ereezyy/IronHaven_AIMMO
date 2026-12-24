@@ -96,6 +96,7 @@ import { musicState } from '../game/threat';
 import { addHeat, HEAT_DECAY_SECONDS } from '../game/heat';
 import { canLook } from '../game/mouseLook';
 import { bindTrigger } from '../game/trigger';
+import { installDevQa, type QaNpcSnap } from '../game/devQa';
 import { music } from '../lib/music';
 import {
   attackCooldownMs,
@@ -653,6 +654,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const explosionApi = useRef<ExplosionFn | null>(null);
   const playerFlashApi = useRef<(() => void) | null>(null);
   const playerFireApi = useRef<(() => void) | null>(null);
+  const lookApi = useRef<{
+    set: (yaw: number, pitch?: number) => void;
+    get: () => { yaw: number; pitch: number };
+  } | null>(null);
+  const warpApi = useRef<((x: number, y: number, z: number) => void) | null>(
+    null
+  );
+  const npcRosterRef = useRef<QaNpcSnap[]>([]);
+  const respawnRef = useRef<() => void>(() => {});
   const cameraShake = useRef(0);
   const playerSpeedRef = useRef(0);
   const prevHealth = useRef(gameStore.playerStats.health);
@@ -1054,6 +1064,48 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     };
   }, [playerId, gameStore.playerId]);
 
+  const respawn = useCallback(() => {
+    gameStore.updateStats({ health: 100, wanted: 0 });
+    playerPosRef.current.set(0, 1, 0);
+    warpApi.current?.(0, 1, 0);
+    prevHealth.current = 100;
+    setDeathPenalty(0);
+    // Clear a lingering KIA letterbox so control returns with the body.
+    cutsceneRef.current = false;
+    setActiveCutscene(null);
+    grantSpawnProtection();
+    setSpawnKey((k) => k + 1);
+  }, [gameStore]);
+  respawnRef.current = respawn;
+
+  // DEV-only headless QA: aim/warp/fire through the live combat path.
+  useEffect(() => {
+    return installDevQa({
+      getPlayer: () => {
+        const look = lookApi.current?.get();
+        return {
+          x: playerPosRef.current.x,
+          y: playerPosRef.current.y,
+          z: playerPosRef.current.z,
+          yaw: look?.yaw ?? playerRotRef.current,
+          pitch: look?.pitch ?? pitchRef.current,
+        };
+      },
+      listNpcs: () => npcRosterRef.current.slice(),
+      setLook: (yaw, pitch) => {
+        lookApi.current?.set(yaw, pitch);
+        playerRotRef.current = yaw;
+        if (pitch != null) pitchRef.current = pitch;
+      },
+      warp: (x, y, z) => {
+        warpApi.current?.(x, y, z);
+        playerPosRef.current.set(x, y, z);
+      },
+      fire: () => shoot.current(),
+      respawn: () => respawnRef.current(),
+    });
+  }, []);
+
   const handlePlayerUpdate = (position: THREE.Vector3, rotation: number) => {
     playerPosRef.current.copy(position);
     playerRotRef.current = rotation;
@@ -1203,15 +1255,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       wanted: Math.max(0, Math.min(5, ps.wanted + (eff.wanted || 0))),
       health: Math.max(0, Math.min(100, ps.health + (eff.health || 0))),
     });
-  };
-
-  const respawn = () => {
-    gameStore.updateStats({ health: 100, wanted: 0 });
-    playerPosRef.current.set(0, 1, 0);
-    prevHealth.current = 100;
-    setDeathPenalty(0);
-    grantSpawnProtection();
-    setSpawnKey((k) => k + 1);
   };
 
   // Drive combat feedback off health changes — flash, shake, and a red vignette.
@@ -2221,6 +2264,8 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
                 onUpdate={handlePlayerUpdate}
                 flashApi={playerFlashApi}
                 fireApi={playerFireApi}
+                lookApi={lookApi}
+                warpApi={warpApi}
                 staminaRef={staminaRef}
                 speedOutRef={playerSpeedRef}
                 tint={gameStore.character.appearance.tint}
@@ -2243,6 +2288,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               attackApi={attackApi}
               explosionApi={explosionApi}
               blipsRef={npcBlipsRef}
+              rosterRef={npcRosterRef}
             />
 
             <HarvestNodes

@@ -2,7 +2,13 @@ import { inputGate } from './inputGate';
 
 // A denied or silently ignored pointer-lock request still permits canvas input.
 let relative: HTMLCanvasElement | null = null;
+/** DEV QA: allow shoot/look checks without canvas focus (headless Playwright). */
+let qaArmed = false;
+export function setQaLookArmed(armed: boolean) {
+  if (import.meta.env.DEV) qaArmed = armed;
+}
 export function canLook(target?: EventTarget | null) {
+  if (qaArmed) return true;
   return (
     !!document.pointerLockElement ||
     (!!relative &&

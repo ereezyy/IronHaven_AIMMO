@@ -45,6 +45,19 @@ interface NPCManagerProps {
   explosionApi: React.MutableRefObject<ExplosionFn | null>;
   /** Live minimap blips — written every frame, no React re-renders. */
   blipsRef?: React.MutableRefObject<NpcBlip[]>;
+  /** DEV QA: full living roster snapshot, rewritten every frame. */
+  rosterRef?: React.MutableRefObject<
+    {
+      id: string;
+      name: string;
+      type: string;
+      mood: string;
+      health: number;
+      maxHealth: number;
+      x: number;
+      z: number;
+    }[]
+  >;
 }
 
 const NPCManager: React.FC<NPCManagerProps> = ({
@@ -55,6 +68,7 @@ const NPCManager: React.FC<NPCManagerProps> = ({
   attackApi,
   explosionApi,
   blipsRef,
+  rosterRef,
 }) => {
   const npcs = useMemo(() => createNpcs(count, seed), [count, seed]);
   const groups = useRef<(THREE.Group | null)[]>([]);
@@ -285,6 +299,19 @@ const NPCManager: React.FC<NPCManagerProps> = ({
         });
       }
       blipsRef.current = blips;
+    }
+
+    if (rosterRef) {
+      rosterRef.current = npcs.map((npc) => ({
+        id: npc.id,
+        name: npc.name,
+        type: npc.type,
+        mood: npc.mood,
+        health: npc.health,
+        maxHealth: npc.maxHealth,
+        x: npc.x,
+        z: npc.z,
+      }));
     }
 
     // Advance the ink-splatter pool — gravity, integrate, retire expired points.
