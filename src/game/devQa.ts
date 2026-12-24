@@ -1,9 +1,44 @@
 // DEV-only headless QA bridge. Production builds never install window.__ihQa.
 // Pure helpers stay testable; the install path wires live refs from MMOGame.
 
+import { Vector3 } from 'three';
+import { clearance } from './ballistics';
 import { zoneAt } from './zones';
 import { setQaLookArmed } from './mouseLook';
 import { useGameStore } from '../store/gameState';
+
+/** Unit offsets tried when standing off a target (south-first). */
+const STAND_DIRS: [number, number][] = [
+  [0, 1],
+  [0.35, 1],
+  [-0.35, 1],
+  [1, 0.2],
+  [-1, 0.2],
+  [0, -1],
+  [0.7, 0.7],
+  [-0.7, 0.7],
+];
+
+function clearStand(
+  tx: number,
+  tz: number,
+  standoff: number
+): { x: number; z: number } | null {
+  const from = new Vector3();
+  const dir = new Vector3();
+  for (const [ox, oz] of STAND_DIRS) {
+    const len = Math.hypot(ox, oz) || 1;
+    const x = tx + (ox / len) * standoff;
+    const z = tz + (oz / len) * standoff;
+    from.set(x, 1.5, z);
+    dir.set(tx - x, 0, tz - z);
+    const dist = dir.length();
+    if (dist < 0.2) continue;
+    dir.multiplyScalar(1 / dist);
+    if (clearance(from, dir, dist + 0.4) >= dist - 0.15) return { x, z };
+  }
+  return null;
+}
 
 export interface QaNpcSnap {
   id: string;
@@ -85,17 +120,16 @@ export function pitchToward(
   return Math.max(-0.75, Math.min(0.38, raw));
 }
 
-function pickNpc(
+function rankedNpcs(
   npcs: QaNpcSnap[],
   px: number,
   pz: number,
   opts?: { maxDist?: number; types?: string[]; outsideSafe?: boolean }
-): QaNpcSnap | null {
+): QaNpcSnap[] {
   const max = opts?.maxDist ?? 200;
   const maxSq = max * max;
   const types = opts?.types;
-  let best: QaNpcSnap | null = null;
-  let bestSq = Infinity;
+  const out: { n: QaNpcSnap; d: number }[] = [];
   for (const n of npcs) {
     if (n.mood === 'dead' || n.health <= 0) continue;
     if (types && types.length && !types.includes(n.type)) continue;
@@ -103,11 +137,20 @@ function pickNpc(
     const dx = n.x - px;
     const dz = n.z - pz;
     const d = dx * dx + dz * dz;
-    if (d > maxSq || d >= bestSq) continue;
-    bestSq = d;
-    best = n;
+    if (d > maxSq) continue;
+    out.push({ n, d });
   }
-  return best;
+  out.sort((a, b) => a.d - b.d);
+  return out.map((e) => e.n);
+}
+
+function pickNpc(
+  npcs: QaNpcSnap[],
+  px: number,
+  pz: number,
+  opts?: { maxDist?: number; types?: string[]; outsideSafe?: boolean }
+): QaNpcSnap | null {
+  return rankedNpcs(npcs, px, pz, opts)[0] ?? null;
 }
 
 export function buildIhQa(hooks: QaHooks): IhQa {
@@ -138,18 +181,18 @@ export function buildIhQa(hooks: QaHooks): IhQa {
 
   const warpNear: IhQa['warpNear'] = (opts) => {
     const p = hooks.getPlayer();
-    const target = pickNpc(hooks.listNpcs(), p.x, p.z, opts);
-    if (!target) return false;
     const standoff = opts?.standoff ?? 4.5;
-    // Stand due +Z (south) of the target so the aim ray is axis-aligned and
-    // less likely to clip a building corner between player and NPC.
-    const nx = target.x;
-    const nz = target.z + standoff;
-    hooks.warp(nx, 1, nz);
-    const yaw = yawToward(nx, nz, target.x, target.z);
-    const pitch = pitchToward(1.64, 1.15, standoff);
-    hooks.setLook(yaw, pitch);
-    return true;
+    // Prefer a stand point with clear ballistics LOS; try the next NPC if none.
+    for (const target of rankedNpcs(hooks.listNpcs(), p.x, p.z, opts)) {
+      const stand = clearStand(target.x, target.z, standoff);
+      if (!stand) continue;
+      hooks.warp(stand.x, 1, stand.z);
+      const yaw = yawToward(stand.x, stand.z, target.x, target.z);
+      const pitch = pitchToward(1.64, 1.15, standoff);
+      hooks.setLook(yaw, pitch);
+      return true;
+    }
+    return false;
   };
 
   return {
