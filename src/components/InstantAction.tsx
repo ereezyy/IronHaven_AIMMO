@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import Spire from './Spire';
 
 interface InstantActionProps {
   onEnterDistrict: () => void;
@@ -24,15 +25,21 @@ function Skyline() {
     const arr: Array<{
       pos: [number, number, number];
       size: [number, number, number];
+      neon: boolean;
+      neonColor: string;
     }> = [];
     for (let i = 0; i < 90; i++) {
       const a = r() * Math.PI * 2;
-      const d = 14 + r() * 60;
+      const d = 18 + r() * 70;
+      // Keep the Spire plaza clear.
+      if (d < 22) continue;
       const w = 2 + r() * 4;
       const h = 6 + r() * 38;
       arr.push({
         pos: [Math.cos(a) * d, h / 2, Math.sin(a) * d],
         size: [w, h, w],
+        neon: r() > 0.62,
+        neonColor: r() > 0.5 ? '#3ad6ff' : '#ffb066',
       });
     }
     return arr;
@@ -41,14 +48,22 @@ function Skyline() {
   return (
     <group>
       {buildings.map((b, i) => (
-        <mesh key={i} position={b.pos} castShadow receiveShadow>
-          <boxGeometry args={b.size} />
-          <meshStandardMaterial
-            color="#15171a"
-            roughness={0.85}
-            metalness={0.15}
-          />
-        </mesh>
+        <group key={i} position={b.pos}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={b.size} />
+            <meshStandardMaterial
+              color="#15171a"
+              roughness={0.85}
+              metalness={0.2}
+            />
+          </mesh>
+          {b.neon && (
+            <mesh position={[0, b.size[1] * 0.15, b.size[2] / 2 + 0.05]}>
+              <planeGeometry args={[b.size[0] * 0.55, 0.55]} />
+              <meshBasicMaterial color={b.neonColor} toneMapped={false} />
+            </mesh>
+          )}
+        </group>
       ))}
     </group>
   );
@@ -69,31 +84,12 @@ function GroundGrid() {
   );
 }
 
-function SignalBeacon() {
-  const ref = React.useRef<THREE.Mesh>(null!);
-  useFrame((s) => {
-    if (ref.current) {
-      const y = 3 + Math.sin(s.clock.elapsedTime * 0.8) * 0.15;
-      ref.current.position.y = y;
-    }
-  });
-  return (
-    <mesh ref={ref} position={[0, 3, 0]}>
-      <cylinderGeometry args={[0.4, 0.4, 6, 12]} />
-      <meshStandardMaterial
-        color="#c03a30"
-        emissive="#c03a30"
-        emissiveIntensity={0.9}
-      />
-    </mesh>
-  );
-}
-
 function SlowOrbit() {
   useFrame((s) => {
-    const t = s.clock.elapsedTime * 0.06;
-    s.camera.position.set(Math.sin(t) * 60, 28, Math.cos(t) * 60);
-    s.camera.lookAt(0, 6, 0);
+    const t = s.clock.elapsedTime * 0.05;
+    // Closer orbit so Spire cyan bands + neon skyline punch before ENTER.
+    s.camera.position.set(Math.sin(t) * 58, 28, Math.cos(t) * 58);
+    s.camera.lookAt(0, 36, 0);
   });
   return null;
 }
@@ -118,30 +114,52 @@ const InstantAction: React.FC<InstantActionProps> = ({
         fontFamily: '"Inter Tight", Inter, system-ui, sans-serif',
       }}
     >
+      {/* Static Spire plate under the live canvas — survives WebGL context loss. */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          backgroundImage: 'url(/assets/ironhaven_city_intro.png)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          filter: 'brightness(0.62) saturate(0.9)',
+        }}
+        aria-hidden
+      />
       <Canvas
         shadows
         camera={{ position: [60, 28, 60], fov: 42 }}
-        gl={{ antialias: true, alpha: false }}
+        gl={{ antialias: true, alpha: true }}
+        style={{ background: 'transparent' }}
       >
-        <color attach="background" args={['#0b0b0c']} />
-        <fog attach="fog" args={['#0b0b0c', 60, 180]} />
-        <ambientLight intensity={0.18} />
+        {/* No opaque clear — CSS Spire plate shows through if WebGL drops. */}
+        {/* Fog starts past the Spire so the tower + neon bands read on first paint. */}
+        <fog attach="fog" args={['#07070a', 90, 240]} />
+        <ambientLight intensity={0.22} />
         <directionalLight
           position={[40, 60, 20]}
           intensity={0.55}
-          color="#cccfd4"
+          color="#ffb066"
           castShadow
           shadow-mapSize={[2048, 2048]}
         />
         <directionalLight
           position={[-30, 30, -40]}
-          intensity={0.18}
+          intensity={0.35}
           color="#c03a30"
+        />
+        <pointLight
+          position={[0, 80, 0]}
+          intensity={28}
+          distance={160}
+          color="#3ad6ff"
         />
         <SlowOrbit />
         <GroundGrid />
         <Skyline />
-        <SignalBeacon />
+        {/* Same Spire the district uses — first landmark before ENTER. */}
+        <group scale={0.55}>
+          <Spire />
+        </group>
       </Canvas>
 
       {/* Top status rail — atmosphere only, no fake region/ping claims */}
@@ -161,7 +179,7 @@ const InstantAction: React.FC<InstantActionProps> = ({
           className="text-[10px] tracking-[0.45em] uppercase mb-2"
           style={{ color: '#c03a30' }}
         >
-          district gate
+          under the spire
         </div>
         <div
           className="text-[22px] md:text-[28px] tracking-[0.32em] uppercase text-neutral-200"
