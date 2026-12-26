@@ -43,7 +43,6 @@ import {
 } from '../game/mouseSettings';
 import { resolveBootGfxTier, vfxDensityForTier } from '../lib/playerExperience';
 import {
-  ActiveObjectiveBar,
   AudioUnlockBanner,
   ClickToResume,
   DailyBoardSplash,
@@ -51,7 +50,6 @@ import {
   EmoteBubble,
   GraphicsSettingsPanel,
   PassNudgeBanner,
-  PassValueLine,
   PersistentControlsStrip,
   SessionRecoveryToast,
   WantedHintBar,
@@ -93,8 +91,12 @@ import {
   vehicleColliderSpecs,
 } from '../game/physicsColliders';
 import { inputGate } from '../game/inputGate';
-import { recoilFor, recoilOffset } from '../game/feedback';
+import { fireFov, kickFraction, recoilFor } from '../game/feedback';
 import { musicState } from '../game/threat';
+import { addHeat, HEAT_DECAY_SECONDS } from '../game/heat';
+import { canLook } from '../game/mouseLook';
+import { bindTrigger } from '../game/trigger';
+import { installDevQa, type QaNpcSnap, type QaPreySnap } from '../game/devQa';
 import { music } from '../lib/music';
 import {
   attackCooldownMs,
@@ -131,10 +133,7 @@ import {
   type GuidedTipsState,
   type TipId,
 } from '../game/guidedTips';
-import {
-  formatPassRemaining,
-  isPassActive as passIsLive,
-} from '../game/subscription';
+import { isPassActive as passIsLive } from '../game/subscription';
 import {
   DISTRICT_DROP_CUTSCENE,
   FIRST_BLOOD_CUTSCENE,
@@ -204,7 +203,14 @@ import {
   isSafeZoneAt,
   isSpawnProtected,
   grantSpawnProtection,
+  WORLD_ZONES,
 } from '../game/zones';
+import {
+  loadChainIndex,
+  chainJobAt,
+  advanceChain,
+  emptyCounters,
+} from '../game/dailyBoard';
 import { getFaction } from '../game/factions';
 import { levelFromXp } from '../game/progression';
 import { WORLD_BOSSES } from '../game/bosses';
@@ -371,6 +377,7 @@ const StaticWorldColliders: React.FC = () => {
 const ThirdPersonCamera: React.FC<{
   targetRef: React.MutableRefObject<THREE.Vector3>;
   rotationRef: React.MutableRefObject<number>;
+  aiming: React.MutableRefObject<boolean>;
   pitchRef: React.MutableRefObject<number>;
   aimRef: React.MutableRefObject<THREE.Vector3>;
   originRef: React.MutableRefObject<THREE.Vector3>;
@@ -385,6 +392,7 @@ const ThirdPersonCamera: React.FC<{
 }> = ({
   targetRef,
   rotationRef,
+  aiming,
   pitchRef,
   aimRef,
   originRef,
@@ -428,11 +436,9 @@ const ThirdPersonCamera: React.FC<{
     prevShoulder.current = shoulderPressed;
 
     const recoil = recoilRef.current;
-    const recoilPitch =
-      recoil.recoverMs > 0
-        ? recoilOffset(recoil, performance.now() - recoil.startMs).pitch
-        : 0;
-    const pitch = pitchRef.current - 0.045 + recoilPitch;
+    const age = performance.now() - recoil.startMs;
+    const kick = kickFraction(age, recoil.recoverMs);
+    const pitch = pitchRef.current - 0.045 + recoil.pitch * kick;
     const cos = Math.cos(pitch);
     const aim = aimRef.current.set(
       -Math.sin(rot) * cos,
@@ -469,14 +475,19 @@ const ThirdPersonCamera: React.FC<{
       camera.position.z += (Math.random() - 0.5) * s;
     }
 
-    look.current.copy(ideal.current).addScaledVector(aim, 8);
+    // Translate the shot ray with damage shake so it stays under the sight.
+    origin.add(camera.position).sub(ideal.current);
+    look.current.copy(camera.position).addScaledVector(aim, 8);
     camera.lookAt(look.current);
+    if (kick > 0) camera.rotateZ(recoil.roll * kick);
 
     // Sprint widens the FOV from actual ground speed, not key state.
-    const targetFov = 75 + Math.min(1, speedRef.current / 10) * 5;
-    fov.current += (targetFov - fov.current) * Math.min(1, delta * 4);
+    const targetFov = aiming.current
+      ? 52
+      : 75 + Math.min(1, speedRef.current / 10) * 5;
+    fov.current += (targetFov - fov.current) * Math.min(1, delta * 12);
     const perspective = camera as THREE.PerspectiveCamera;
-    perspective.fov = fov.current;
+    perspective.fov = fov.current + (kick > 0 ? fireFov(age) : 0);
     perspective.updateProjectionMatrix();
   });
 
@@ -613,6 +624,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [playerId] = useState(() => `player_${crypto.randomUUID()}`);
   const playerPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1, 0));
   const playerRotRef = useRef(0);
+  const aiming = useRef(false);
   const pitchRef = useRef(0);
   const recoilRef = useRef<{
     pitch: number;
@@ -627,6 +639,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const lastCombat = useRef(false);
   const lastStoreSync = useRef(0);
   const lastAttack = useRef(0);
+  const shoot = useRef<() => void>(() => {});
 
   const [nearestNpc, setNearestNpc] = useState<Npc | null>(null);
   const [dialogueNpc, setDialogueNpc] = useState<Npc | null>(null);
@@ -641,6 +654,16 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const explosionApi = useRef<ExplosionFn | null>(null);
   const playerFlashApi = useRef<(() => void) | null>(null);
   const playerFireApi = useRef<(() => void) | null>(null);
+  const lookApi = useRef<{
+    set: (yaw: number, pitch?: number) => void;
+    get: () => { yaw: number; pitch: number };
+  } | null>(null);
+  const warpApi = useRef<((x: number, y: number, z: number) => void) | null>(
+    null
+  );
+  const npcRosterRef = useRef<QaNpcSnap[]>([]);
+  const preyRosterRef = useRef<QaPreySnap[]>([]);
+  const respawnRef = useRef<() => void>(() => {});
   const cameraShake = useRef(0);
   const playerSpeedRef = useRef(0);
   const prevHealth = useRef(gameStore.playerStats.health);
@@ -654,7 +677,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     maxHealth: number;
   } | null>(null);
   const [bossTitle, setBossTitle] = useState<string | null>(null);
-  const prevBossName = useRef<string | null>(null);
+  const bossName = bossBar?.name ?? null;
   const [deathPenalty, setDeathPenalty] = useState(0);
   const deathHandled = useRef(false);
   const isDead = gameStore.playerStats.health <= 0;
@@ -665,7 +688,27 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [hasTalked, setHasTalked] = useState(false);
   const rewardedObjectives = useRef<Set<string>>(new Set());
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => gameAudio.isMuted());
+  // Cold-path WOW: score starts on so explore→combat music fires without HUD toggle.
+  const [scoreOn, setScoreOn] = useState(true);
+  const toggleAudio = useCallback(() => setMuted(gameAudio.toggleMute()), []);
+  useEffect(() => {
+    music.setMuted(muted || !scoreOn);
+    return () => music.setMuted(true);
+  }, [muted, scoreOn]);
+  // Unlock generative score on first pointer/key so ENTER has a bed.
+  useEffect(() => {
+    if (!scoreOn || muted) return;
+    const unlock = () => {
+      void music.unlock();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [scoreOn, muted]);
   const [aiReady, setAiReady] = useState(() => llmClient.isConfigured());
   // Adaptive GPU tier — low-end boots on performance; steps down on context loss.
   const [gfxTier, setGfxTier] = useState<GfxTier>(() => resolveBootGfxTier());
@@ -675,7 +718,11 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [gfxOpen, setGfxOpen] = useState(false);
   const gfxOpenRef = useRef(false);
   const [audioNeedsUnlock, setAudioNeedsUnlock] = useState(true);
-  const [pointerLocked, setPointerLocked] = useState(false);
+  const [lookActive, setLookActive] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const [heat, setHeat] = useState(0);
+  const heatCombatAt = useRef(Date.now());
+  const [chainIndex, setChainIndex] = useState(() => loadChainIndex());
   const [controlsPinned, setControlsPinned] = usePinnedControls();
   const [emoteText, setEmoteText] = useState<string | null>(null);
   const emoteTimer = useRef<number | null>(null);
@@ -822,7 +869,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   // Unlock procedural audio after the first gesture (autoplay policy).
   useEffect(() => {
     const unlock = () => {
-      void music.unlock();
       void gameAudio.unlock().then(() => {
         if (gameAudio.isUnlocked()) setAudioNeedsUnlock(false);
       });
@@ -850,25 +896,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     return () => window.clearInterval(id);
   }, []);
 
-  // Slam the boss title once when a boss first aggros.
+  // Health updates must not cancel the title's dismissal.
   useEffect(() => {
-    const name = bossBar?.name ?? null;
-    if (name && name !== prevBossName.current) {
-      setBossTitle(name);
-      const t = window.setTimeout(() => setBossTitle(null), 2200);
-      prevBossName.current = name;
-      return () => window.clearTimeout(t);
-    }
-    if (!name) prevBossName.current = null;
-  }, [bossBar]);
+    setBossTitle(bossName);
+    if (!bossName) return;
+    const t = window.setTimeout(() => setBossTitle(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [bossName]);
 
-  // Track pointer lock for "click to resume" banner.
-  useEffect(() => {
-    const sync = () => setPointerLocked(Boolean(document.pointerLockElement));
-    document.addEventListener('pointerlockchange', sync);
-    sync();
-    return () => document.removeEventListener('pointerlockchange', sync);
-  }, []);
+  const clearZoneSplash = useCallback(() => setZoneSplash(null), []);
 
   // One-shot init guard: the store snapshot changes identity on every set(),
   // so this must never key off `gameStore` or applyCharacter loops (#185).
@@ -1043,6 +1079,49 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     };
   }, [playerId, gameStore.playerId]);
 
+  const respawn = useCallback(() => {
+    gameStore.updateStats({ health: 100, wanted: 0 });
+    playerPosRef.current.set(0, 1, 0);
+    warpApi.current?.(0, 1, 0);
+    prevHealth.current = 100;
+    setDeathPenalty(0);
+    // Clear a lingering KIA letterbox so control returns with the body.
+    cutsceneRef.current = false;
+    setActiveCutscene(null);
+    grantSpawnProtection();
+    setSpawnKey((k) => k + 1);
+  }, [gameStore]);
+  respawnRef.current = respawn;
+
+  // DEV-only headless QA: aim/warp/fire through the live combat path.
+  useEffect(() => {
+    return installDevQa({
+      getPlayer: () => {
+        const look = lookApi.current?.get();
+        return {
+          x: playerPosRef.current.x,
+          y: playerPosRef.current.y,
+          z: playerPosRef.current.z,
+          yaw: look?.yaw ?? playerRotRef.current,
+          pitch: look?.pitch ?? pitchRef.current,
+        };
+      },
+      listNpcs: () => npcRosterRef.current.slice(),
+      listPrey: () => preyRosterRef.current.slice(),
+      setLook: (yaw, pitch) => {
+        lookApi.current?.set(yaw, pitch);
+        playerRotRef.current = yaw;
+        if (pitch != null) pitchRef.current = pitch;
+      },
+      warp: (x, y, z) => {
+        warpApi.current?.(x, y, z);
+        playerPosRef.current.set(x, y, z);
+      },
+      fire: () => shoot.current(),
+      respawn: () => respawnRef.current(),
+    });
+  }, []);
+
   const handlePlayerUpdate = (position: THREE.Vector3, rotation: number) => {
     playerPosRef.current.copy(position);
     playerRotRef.current = rotation;
@@ -1194,15 +1273,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     });
   };
 
-  const respawn = () => {
-    gameStore.updateStats({ health: 100, wanted: 0 });
-    playerPosRef.current.set(0, 1, 0);
-    prevHealth.current = 100;
-    setDeathPenalty(0);
-    grantSpawnProtection();
-    setSpawnKey((k) => k + 1);
-  };
-
   // Drive combat feedback off health changes — flash, shake, and a red vignette.
   useEffect(() => {
     const h = gameStore.playerStats.health;
@@ -1228,12 +1298,48 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     return () => window.clearInterval(id);
   }, [lowHealth]);
 
-  // Kill stinger when session kill count ticks up.
+  // Kill stinger + district heat when session kill count ticks up.
   useEffect(() => {
     const k = gameStore.sessionStats.totalKills;
-    if (k > prevKills.current) gameAudio.play('kill', 0.45);
+    if (k > prevKills.current) {
+      gameAudio.play('kill', 0.45);
+      const zone = zoneAt(playerPosRef.current.x, playerPosRef.current.z);
+      if (zone.kind === 'pve' || zone.kind === 'pvp' || zone.kind === 'boss') {
+        setHeat((h) => {
+          const next = addHeat(h, 1);
+          if (next > h) gameAudio.play('heatAlarm', 0.22);
+          return next;
+        });
+        heatCombatAt.current = Date.now();
+      }
+    }
     prevKills.current = k;
   }, [gameStore.sessionStats.totalKills]);
+
+  // Heat decays one pip per HEAT_DECAY_SECONDS out of combat; safe zone clears.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const zone = zoneAt(playerPosRef.current.x, playerPosRef.current.z);
+      if (zone.kind === 'safe') {
+        setHeat((h) => (h > 0 ? 0 : h));
+        return;
+      }
+      if (Date.now() - heatCombatAt.current < HEAT_DECAY_SECONDS * 1000) return;
+      setHeat((h) => {
+        if (h <= 0) return 0;
+        heatCombatAt.current = Date.now();
+        return h - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Heat 3+: street siren sting (patrol pressure cue).
+  const prevHeat = useRef(0);
+  useEffect(() => {
+    if (heat >= 3 && prevHeat.current < 3) gameAudio.play('siren', 0.2);
+    prevHeat.current = heat;
+  }, [heat]);
 
   // Level-up cinematic (after district drop).
   useEffect(() => {
@@ -1350,6 +1456,26 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     }
   }, [gameStore.sessionStats.totalKills, pushFeed]);
 
+  // Auto-claim street chain when cumulative kills clear the active step.
+  useEffect(() => {
+    const counters = {
+      ...emptyCounters(),
+      totalKills: gameStore.sessionStats.totalKills,
+      huntKills: gameStore.sessionStats.huntKills,
+    };
+    const result = advanceChain(chainIndex, counters);
+    if (!result.claimed) return;
+    setChainIndex(result.index);
+    const s = useGameStore.getState();
+    s.updateStats({ money: s.playerStats.money + result.claimed.rewardMoney });
+    s.gainXp('contract', result.claimed.rewardXp);
+    pushFeed(
+      `chain · ${result.claimed.title} +$${result.claimed.rewardMoney}`,
+      'loot'
+    );
+    gameAudio.play('cash', 0.28);
+  }, [gameStore.sessionStats.totalKills, chainIndex, pushFeed]);
+
   // Territory capture tick ~4Hz
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -1424,17 +1550,19 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     return () => window.clearInterval(id);
   }, []);
 
-  // First blood one-shot.
+  // First blood one-shot — delay so hitstop / loot / +$ read before letterbox.
   useEffect(() => {
     const k = gameStore.sessionStats.totalKills;
-    if (k > 0 && !firstBloodDone.current && districtDropDone.current) {
-      firstBloodDone.current = true;
+    if (k <= 0 || firstBloodDone.current || !districtDropDone.current) return;
+    firstBloodDone.current = true;
+    const id = window.setTimeout(() => {
       if (!cutsceneRef.current) {
         cutsceneRef.current = true;
         setActiveCutscene(FIRST_BLOOD_CUTSCENE);
         if (document.pointerLockElement) document.exitPointerLock();
       }
-    }
+    }, 1100);
+    return () => window.clearTimeout(id);
   }, [gameStore.sessionStats.totalKills]);
 
   // Pass welcome when subscription flips on.
@@ -1456,13 +1584,16 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     if (!zoneLabel || zoneLabel === lastZoneSplash.current) return;
     if (cutsceneRef.current) return;
     lastZoneSplash.current = zoneLabel;
+    const zone = WORLD_ZONES.find((z) => z.label === zoneLabel);
     setZoneSplash({
       title: zoneLabel,
       sub:
-        gameStore.pvpEnabled || zoneLabel.toLowerCase().includes('pvp')
+        zone?.tagline ??
+        (gameStore.pvpEnabled || zoneLabel.toLowerCase().includes('pvp')
           ? 'open world · pvp live'
-          : 'open world · district',
+          : 'open world · district'),
     });
+    gameAudio.play('stinger', 0.28);
   }, [zoneLabel, gameStore.pvpEnabled]);
 
   // Siren pulse when heat escalates.
@@ -1566,6 +1697,70 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     setPassNudgeOpen(true);
   }, [hasTalked, gameStore.sessionStats.totalKills, gameStore.pass]);
 
+  // Closing a panel by mouse must restore aim without another keypress.
+  // ControlsCard is informational only — it must not freeze WASD on first drop.
+  const blocked = Boolean(
+    dialogueNpc ||
+    marketOpen ||
+    economyOpen ||
+    socialOpen ||
+    skillsOpen ||
+    passOpen ||
+    questOpen ||
+    leaderboardOpen ||
+    activeCutscene ||
+    pendingBrief ||
+    shopOpen ||
+    safehouseOpen ||
+    gfxOpen ||
+    aiPanelOpen ||
+    isDead
+  );
+  React.useLayoutEffect(() => {
+    inputGate.set('panels', blocked || isDriving);
+    return () => inputGate.set('panels', false);
+  }, [blocked, isDriving]);
+
+  useEffect(() => {
+    if (blocked || isDriving || !lookActive) return;
+    const stop = bindTrigger(
+      () => shoot.current(),
+      gun.weaponType === 'rifle' ? attackCooldownMs(gun.fireRate) : 0
+    );
+    const startAim = (event: MouseEvent) => {
+      if (
+        event.button === 2 &&
+        canLook(event.target) &&
+        !inputGate.blocked &&
+        !['melee', 'throwable', 'consumable'].includes(gun.weaponType)
+      )
+        aiming.current = true;
+    };
+    const reset = () => {
+      aiming.current = false;
+    };
+    const up = (event: MouseEvent) => {
+      if (event.button === 2) reset();
+    };
+    const context = (event: MouseEvent) => {
+      if (canLook(event.target)) event.preventDefault();
+    };
+    window.addEventListener('mousedown', startAim);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('blur', reset);
+    document.addEventListener('pointerlockchange', reset);
+    window.addEventListener('contextmenu', context);
+    return () => {
+      stop();
+      reset();
+      window.removeEventListener('mousedown', startAim);
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('pointerlockchange', reset);
+      window.removeEventListener('contextmenu', context);
+    };
+  }, [blocked, isDriving, lookActive, gun.id, gun.weaponType, gun.fireRate]);
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (
@@ -1573,24 +1768,6 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         e.target instanceof HTMLTextAreaElement
       )
         return;
-      const blocked =
-        dialogueOpenRef.current ||
-        marketOpenRef.current ||
-        economyOpenRef.current ||
-        socialOpenRef.current ||
-        skillsOpenRef.current ||
-        passOpenRef.current ||
-        questOpenRef.current ||
-        leaderboardOpenRef.current ||
-        cutsceneRef.current ||
-        Boolean(pendingBrief) ||
-        shopOpen ||
-        safehouseOpenRef.current ||
-        gfxOpenRef.current ||
-        aiPanelOpen ||
-        drivingRef.current;
-      inputGate.set('panels', blocked);
-
       // Graphics settings (always available, even when other panels open — toggle)
       if (e.code === GFX_KEY && !e.repeat) {
         setGfxOpen((v) => {
@@ -1720,7 +1897,9 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         s.setPvpEnabled(!s.pvpEnabled);
         gameAudio.play('siren', 0.12);
       } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) {
-        setMuted(gameAudio.toggleMute());
+        if (!e.repeat) toggleAudio();
+      } else if (e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) {
+        if (!e.repeat) setShowMap((v) => !v);
       } else if (e.code === 'KeyJ') {
         void requestAiContract();
       } else if (
@@ -1822,10 +2001,9 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       }
     };
 
-    const handleMouseDown = (event: MouseEvent) => {
-      if (event.button !== 0) return;
+    shoot.current = () => {
       if (inputGate.blocked) return;
-      if (!document.pointerLockElement) return;
+      if (!canLook()) return;
       if (useGameStore.getState().playerStats.health <= 0) return;
       const st = useGameStore.getState();
       const weapon = st.getCurrentWeapon();
@@ -1840,7 +2018,12 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       if (!mags.fire(weapon)) return;
       refreshAmmo();
       lastAttack.current = now;
-      recoilRef.current = { ...recoilFor(weapon.weaponType), startMs: now };
+      if (gfxTier !== 'safe' && weapon.weaponType !== 'melee') {
+        recoilRef.current = {
+          ...recoilFor(weapon.weaponType),
+          startMs: performance.now(),
+        };
+      }
       if (weapon.weaponType === 'throwable') {
         const from = originRef.current;
         const wall = clearance(from, aimRef.current, weapon.range);
@@ -1932,8 +2115,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       const headshot = landed && shot.headshot;
       if (weapon.weaponType !== 'melee') {
         const from = originRef.current;
+        // Render from the right hand, while ballistics follow the centered sight.
+        const yaw = playerRotRef.current;
+        const muzzle = playerPosRef.current.clone();
+        muzzle.y = from.y - 0.32;
+        muzzle.x += 0.29 * Math.cos(yaw);
+        muzzle.z -= 0.29 * Math.sin(yaw);
+        muzzle.addScaledVector(aimRef.current, 0.62);
         if (shot.impactPoint) {
-          pushFire(from, shot.impactPoint);
+          pushFire(muzzle, shot.impactPoint);
           pushImpact(shot.impactPoint, true);
           pushDamage(
             shot.impactPoint,
@@ -1945,12 +2135,13 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           const end = new THREE.Vector3()
             .copy(from)
             .addScaledVector(aimRef.current, wall);
-          pushFire(from, end);
+          pushFire(muzzle, end);
           if (wall < weapon.range) pushImpact(end, false);
         }
       }
-      if (headshot) gameAudio.play('hit', 0.5);
+      if (headshot) gameAudio.play('headshot', 0.5);
       else if (landed) gameAudio.play('hit', crit ? 0.35 : 0.22);
+
       reticle.current?.animate(
         [
           {
@@ -1974,15 +2165,18 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     };
 
     window.addEventListener('keydown', handleKey);
-    window.addEventListener('mousedown', handleMouseDown);
+
     return () => {
       window.removeEventListener('keydown', handleKey);
-      window.removeEventListener('mousedown', handleMouseDown);
+      shoot.current = () => {};
     };
     // Every piece of state the handlers read must be a dep — otherwise the
     // listeners keep a stale snapshot (e.g. controlsOpen stuck true blocked
     // firing forever after the controls card closed).
   }, [
+    gfxTier,
+    blocked,
+    toggleAudio,
     mags,
     slots,
     aiPanelOpen,
@@ -2082,11 +2276,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               <StaticWorldColliders />
               <MMOPlayer
                 key={spawnKey}
+                aiming={aiming}
                 pitchRef={pitchRef}
                 playerId={playerId}
+                onLook={setLookActive}
                 onUpdate={handlePlayerUpdate}
                 flashApi={playerFlashApi}
                 fireApi={playerFireApi}
+                lookApi={lookApi}
+                warpApi={warpApi}
                 staminaRef={staminaRef}
                 speedOutRef={playerSpeedRef}
                 tint={gameStore.character.appearance.tint}
@@ -2109,6 +2307,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               attackApi={attackApi}
               explosionApi={explosionApi}
               blipsRef={npcBlipsRef}
+              rosterRef={npcRosterRef}
             />
 
             <HarvestNodes
@@ -2161,6 +2360,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             <HuntLayer
               playerPosRef={playerPosRef}
               huntAttackApi={huntAttackApi}
+              rosterRef={preyRosterRef}
             />
 
             {otherPlayers.map((player) => (
@@ -2172,6 +2372,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             <ThirdPersonCamera
               targetRef={playerPosRef}
               rotationRef={playerRotRef}
+              aiming={aiming}
               pitchRef={pitchRef}
               aimRef={aimRef}
               originRef={originRef}
@@ -2261,16 +2462,32 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       <LoadingScreen />
       {!isDead && !isDriving && !controlsOpen && !activeCutscene && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-white">
-          <div ref={reticle} className="drop-shadow-[0_1px_2px_black]">
+          <div ref={reticle} data-reticle className="text-cyan-200">
             <svg
-              width="26"
-              height="26"
-              viewBox="0 0 26 26"
-              stroke="currentColor"
-              strokeWidth="2"
+              width="38"
+              height="38"
+              viewBox="0 0 38 38"
+              fill="none"
+              strokeLinecap="round"
             >
-              <path d="M1 13h6m12 0h6M13 1v6m0 12v6" />
-              <circle cx="13" cy="13" r="1" />
+              <path
+                d="M3 19h9m14 0h9M19 3v9m0 14v9"
+                stroke="black"
+                strokeWidth="5"
+              />
+              <path
+                d="M3 19h9m14 0h9M19 3v9m0 14v9"
+                stroke="currentColor"
+                strokeWidth="2.5"
+              />
+              <circle
+                cx="19"
+                cy="19"
+                r="2.6"
+                stroke="black"
+                strokeWidth="1.5"
+                fill="white"
+              />
             </svg>
           </div>
           <div ref={hitmarker} className="absolute opacity-0">
@@ -2284,71 +2501,33 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               <path d="M6 6l4 4M20 6l-4 4M6 20l4-4M20 20l-4-4" />
             </svg>
           </div>
-          {gun.maxAmmo > 0 && gun.weaponType !== 'consumable' && (
-            <div
-              data-ammo={mags.count(gun)}
-              className="absolute top-1/2 mt-7 rounded bg-black/60 px-2 py-1 font-mono text-xs"
-            >
-              {mags.reloading === gun.id
-                ? 'RELOADING'
-                : mags.count(gun)
-                  ? `${mags.count(gun)} / ${gun.maxAmmo}`
-                  : 'R · RELOAD'}
-            </div>
-          )}
+          {/* Ammo lives in the dignity HUD (bottom-right). */}
         </div>
       )}
 
       <AtmosphereOverlay />
 
-      {/* Live systems strip */}
-      {!pointerLocked && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 font-mono flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-[#222428] bg-black/70 backdrop-blur-sm px-4 py-1.5 text-[10px] tracking-[0.18em] uppercase max-w-[90vw]">
-          <span className="text-neutral-400">
-            {gameStore.club ? `[${gameStore.club.tag}] ` : ''}
-            {gameStore.username || 'Runner'}
-          </span>
-          <span style={{ color: getFaction(gameStore.factionId).color }}>
-            {getFaction(gameStore.factionId).name}
-          </span>
-          <span className="text-neutral-500">{zoneLabel}</span>
-          <span style={{ color: gameStore.pvpEnabled ? '#c03a30' : '#5a5d62' }}>
-            {gameStore.pvpEnabled ? 'pvp armed' : 'pvp off'}
-          </span>
-          <span style={{ color: aiReady ? '#c03a30' : '#5a5d62' }}>
-            {aiReady ? 'grok' : 'scripted'}
-          </span>
-          <span
-            title="Graphics tier (auto-drops on GPU context loss)"
-            style={{
-              color:
-                gfxTier === 'safe'
-                  ? '#c03a30'
-                  : gfxTier === 'performance'
-                    ? '#c9a227'
-                    : '#5a5d62',
-            }}
-          >
-            gfx {gfxTier}
-          </span>
-          <span
-            style={{
-              color:
-                SUPABASE_CONFIGURED && !isSupabaseRuntimeOffline()
-                  ? '#3f7d4e'
-                  : '#5a5d62',
-            }}
-          >
+      {/* One connection chip — never ONLINE and OFFLINE·GHOSTS together */}
+      {!lookActive && (
+        <div className="absolute top-16 left-1/2 z-20 -translate-x-1/2 font-mono">
+          <div className="border border-[#222428] bg-black/70 px-3 py-1 text-[10px] uppercase tracking-[0.22em] text-neutral-400">
             {SUPABASE_CONFIGURED && !isSupabaseRuntimeOffline()
               ? `${otherPlayers.length + 1} online`
               : 'offline · ghosts'}
-          </span>
-          {muted && <span className="text-neutral-500">muted</span>}
+          </div>
         </div>
       )}
 
       <MMOHUD
-        compact={pointerLocked}
+        compact
+        showMap={showMap}
+        muted={muted}
+        toggleAudio={toggleAudio}
+        scoreOn={scoreOn}
+        toggleScore={() => {
+          if (!scoreOn) void music.unlock();
+          setScoreOn(!scoreOn);
+        }}
         health={gameStore.playerStats.health}
         stamina={staminaRef.current}
         mana={100}
@@ -2361,13 +2540,43 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         money={gameStore.playerStats.money}
         reputation={gameStore.playerStats.reputation}
         wanted={gameStore.playerStats.wanted}
+        heat={heat}
         kills={gameStore.sessionStats.totalKills}
         weaponName={gameStore.getCurrentWeapon().name}
+        ammoLabel={
+          gun.maxAmmo > 0 && gun.weaponType !== 'consumable'
+            ? mags.reloading === gun.id
+              ? 'RELOADING'
+              : mags.count(gun)
+                ? `${mags.count(gun)} / ${gun.maxAmmo}`
+                : 'R · RELOAD'
+            : null
+        }
         weaponDamage={scaleDamage(
           gameStore.getCurrentWeapon().damage,
           gameStore.playerStats.skills.combat
         )}
         objectives={[
+          ...(chainJobAt(chainIndex, {
+            ...emptyCounters(),
+            totalKills: gameStore.sessionStats.totalKills,
+          })
+            ? [
+                {
+                  id: 'street-chain',
+                  label: (() => {
+                    const job = chainJobAt(chainIndex, {
+                      ...emptyCounters(),
+                      totalKills: gameStore.sessionStats.totalKills,
+                    });
+                    return job
+                      ? `${job.title} (${job.progress}/${job.target})`
+                      : 'Street chain';
+                  })(),
+                  done: false,
+                },
+              ]
+            : []),
           ...buildStreetObjectives({
             talked: hasTalked,
             kills: gameStore.sessionStats.totalKills,
@@ -2566,7 +2775,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         const tip = currentTip(tipsState);
         if (!tip || !tipsReady) return null;
         const hideCoach =
-          pointerLocked ||
+          lookActive ||
           Boolean(activeCutscene) ||
           controlsOpen ||
           skillsOpen ||
@@ -2595,43 +2804,11 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       <KillFeed entries={killFeed} />
 
       <SessionRecoveryToast />
-      <ActiveObjectiveBar
-        objectives={[
-          ...buildStreetObjectives({
-            talked: hasTalked,
-            kills: gameStore.sessionStats.totalKills,
-            money: gameStore.playerStats.money,
-            reputation: gameStore.playerStats.reputation,
-            hasWeapon:
-              gameStore.currentWeaponId !== STARTER_WEAPON_ID ||
-              gameStore.inventory.length > 0,
-            combatSkill: gameStore.playerStats.skills.combat,
-            wanted: gameStore.playerStats.wanted,
-            factionJoined: gameStore.factionId !== 'null',
-          }),
-          ...(aiContract
-            ? [
-                {
-                  id: aiContract.id,
-                  label: aiContract.title,
-                  done: false,
-                },
-              ]
-            : []),
-        ]}
-        hidden={
-          Boolean(activeCutscene) ||
-          controlsOpen ||
-          isDead ||
-          gfxOpen ||
-          questOpen ||
-          Boolean(pendingBrief)
-        }
-      />
+      {/* ActiveObjectiveBar retired: MMOHUD already owns the single at-rest objective line. */}
       <WantedHintBar wanted={gameStore.playerStats.wanted} />
       <ClickToResume
         visible={
-          !pointerLocked &&
+          !lookActive &&
           !isDead &&
           !activeCutscene &&
           !controlsOpen &&
@@ -2664,7 +2841,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           Boolean(activeCutscene) ||
           controlsOpen ||
           isDead ||
-          (pointerLocked && !controlsPinned) ||
+          (lookActive && !controlsPinned) ||
           (!controlsPinned && !helpDismissed)
         }
       />
@@ -2680,7 +2857,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       <DailyBoardSplashGate
         ready={
           tipsReady &&
-          !pointerLocked &&
+          !lookActive &&
           !controlsOpen &&
           !activeCutscene &&
           !isDead
@@ -2788,11 +2965,11 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         />
       )}
 
-      {zoneSplash && !activeCutscene && (
+      {zoneSplash && !activeCutscene && !controlsOpen && (
         <LocationTitle
           title={zoneSplash.title}
           subtitle={zoneSplash.sub}
-          onDone={() => setZoneSplash(null)}
+          onDone={clearZoneSplash}
         />
       )}
 
@@ -2917,17 +3094,21 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         </div>
       )}
 
-      {bossTitle && (
-        <div
-          className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 z-40 font-mono text-4xl tracking-[0.25em] uppercase animate-slide-in"
-          style={{
-            color: '#a855f7',
-            textShadow: '0 0 24px rgba(168,85,247,0.6)',
-          }}
-        >
-          {bossTitle}
-        </div>
-      )}
+      {bossTitle &&
+        !lookActive &&
+        !zoneSplash &&
+        !activeCutscene &&
+        !controlsOpen && (
+          <div
+            className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 z-40 font-mono text-4xl tracking-[0.25em] uppercase animate-slide-in"
+            style={{
+              color: '#a855f7',
+              textShadow: '0 0 24px rgba(168,85,247,0.6)',
+            }}
+          >
+            {bossTitle}
+          </div>
+        )}
 
       {bossBar && (
         <div className="pointer-events-none absolute top-8 left-1/2 -translate-x-1/2 z-30 font-mono w-[420px]">
@@ -2994,41 +3175,10 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         </div>
       )}
 
-      {/* Pass strip — under minimap (minimap owns top-right). */}
-      {!pointerLocked && !activeCutscene && (
-        <button
-          type="button"
-          onClick={() => {
-            passOpenRef.current = true;
-            setPassOpen(true);
-            if (document.pointerLockElement) document.exitPointerLock();
-            gameAudio.play('ui', 0.12);
-          }}
-          className="absolute top-[15.75rem] right-4 z-20 font-mono border px-3 py-2 text-left hover:brightness-110 transition w-[min(220px,40vw)]"
-          style={{
-            borderColor: passIsLive(gameStore.pass) ? COLORS.gold : '#222428',
-            background: 'rgba(0,0,0,0.72)',
-          }}
-        >
-          <div
-            className="text-[9px] tracking-[0.3em] uppercase"
-            style={{
-              color: passIsLive(gameStore.pass) ? COLORS.gold : '#5a5d62',
-            }}
-          >
-            {passIsLive(gameStore.pass) ? 'pass · vip' : 'iron haven pass'}
-          </div>
-          <div className="text-[10px] tracking-[0.12em] uppercase text-neutral-400 mt-0.5">
-            {passIsLive(gameStore.pass)
-              ? `${formatPassRemaining(gameStore.pass)} left · o`
-              : '$1.99/wk · o'}
-          </div>
-          <PassValueLine active={passIsLive(gameStore.pass)} />
-        </button>
-      )}
+      {/* Pass strip is on-demand via O — not part of the at-rest HUD. */}
 
       {/* Compact help — auto-hides once player dismisses or opens a panel. */}
-      {!pointerLocked &&
+      {!lookActive &&
         !helpDismissed &&
         !activeCutscene &&
         !controlsOpen &&
@@ -3062,70 +3212,72 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           </div>
         )}
 
-      {/* Ability hotbar + weapon hint + SP */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 font-mono flex items-end gap-1.5">
-        {slots.map((item, index) => (
-          <div
-            key={item.id}
-            title={item.name}
-            className={`w-16 h-12 border bg-black/80 flex flex-col items-center justify-center ${item.id === gun.id ? 'border-orange-400 text-orange-200' : 'border-neutral-700 text-neutral-300'}`}
-          >
-            <span className="text-[10px]">{index + 1}</span>
-            <span className="text-[10px] uppercase">
-              {item.weaponType === 'consumable'
-                ? 'stim'
-                : item.weaponType === 'throwable'
-                  ? 'grenade'
-                  : item.weaponType}
-            </span>
-          </div>
-        ))}
-        <div className="w-px h-10 bg-[#222428] mx-0.5" />
-        {gameStore.abilityBar.map((id, i) => {
-          const def = id ? ACTIVE_ABILITIES[id] : null;
-          const readyAt = id ? gameStore.abilityCooldowns[id] || 0 : 0;
-          const cdLeft = Math.max(0, readyAt - Date.now());
-          const onCd = cdLeft > 0;
-          return (
+      {/* Ability hotbar + weapon hint + SP — hidden while looking so at-rest HUD stays at four groups. */}
+      {!lookActive && !activeCutscene && !isDead && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 font-mono flex items-end gap-1.5">
+          {slots.map((item, index) => (
             <div
-              key={i}
-              className="relative w-14 h-14 border flex flex-col items-center justify-center"
-              style={{
-                borderColor: def && !onCd ? def.color : '#222428',
-                background: 'rgba(0,0,0,0.75)',
-              }}
+              key={item.id}
+              title={item.name}
+              className={`w-16 h-12 border bg-black/80 flex flex-col items-center justify-center ${item.id === gun.id ? 'border-orange-400 text-orange-200' : 'border-neutral-700 text-neutral-300'}`}
             >
-              <span
-                className="text-[8px] tracking-[0.15em] uppercase text-center px-0.5 leading-tight"
-                style={{ color: def ? def.color : '#444' }}
-              >
-                {def ? def.name.split(' ')[0] : '—'}
+              <span className="text-[10px]">{index + 1}</span>
+              <span className="text-[10px] uppercase">
+                {item.weaponType === 'consumable'
+                  ? 'stim'
+                  : item.weaponType === 'throwable'
+                    ? 'grenade'
+                    : item.weaponType}
               </span>
-              <span className="absolute top-0.5 right-1 text-[8px] text-neutral-600">
-                {i + 5}
-              </span>
-              {onCd && (
-                <div className="absolute inset-0 bg-black/70 flex items-center justify-center text-[10px] text-neutral-400">
-                  {Math.ceil(cdLeft / 1000)}
-                </div>
-              )}
             </div>
-          );
-        })}
-        {gameStore.playerStats.skillPoints > 0 && (
-          <button
-            onClick={() => {
-              skillsOpenRef.current = true;
-              openedSkillsRef.current = true;
-              setSkillsOpen(true);
-              if (document.pointerLockElement) document.exitPointerLock();
-            }}
-            className="ml-2 border border-[#c03a30] bg-[#c03a30]/15 px-3 py-2 text-[10px] tracking-[0.2em] uppercase text-[#c03a30] animate-pulse"
-          >
-            {gameStore.playerStats.skillPoints} sp · k
-          </button>
-        )}
-      </div>
+          ))}
+          <div className="w-px h-10 bg-[#222428] mx-0.5" />
+          {gameStore.abilityBar.map((id, i) => {
+            const def = id ? ACTIVE_ABILITIES[id] : null;
+            const readyAt = id ? gameStore.abilityCooldowns[id] || 0 : 0;
+            const cdLeft = Math.max(0, readyAt - Date.now());
+            const onCd = cdLeft > 0;
+            return (
+              <div
+                key={i}
+                className="relative w-14 h-14 border flex flex-col items-center justify-center"
+                style={{
+                  borderColor: def && !onCd ? def.color : '#222428',
+                  background: 'rgba(0,0,0,0.75)',
+                }}
+              >
+                <span
+                  className="text-[8px] tracking-[0.15em] uppercase text-center px-0.5 leading-tight"
+                  style={{ color: def ? def.color : '#444' }}
+                >
+                  {def ? def.name.split(' ')[0] : '—'}
+                </span>
+                <span className="absolute top-0.5 right-1 text-[8px] text-neutral-600">
+                  {i + 5}
+                </span>
+                {onCd && (
+                  <div className="absolute inset-0 bg-black/70 flex items-center justify-center text-[10px] text-neutral-400">
+                    {Math.ceil(cdLeft / 1000)}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {gameStore.playerStats.skillPoints > 0 && (
+            <button
+              onClick={() => {
+                skillsOpenRef.current = true;
+                openedSkillsRef.current = true;
+                setSkillsOpen(true);
+                if (document.pointerLockElement) document.exitPointerLock();
+              }}
+              className="ml-2 border border-[#c03a30] bg-[#c03a30]/15 px-3 py-2 text-[10px] tracking-[0.2em] uppercase text-[#c03a30] animate-pulse"
+            >
+              {gameStore.playerStats.skillPoints} sp · k
+            </button>
+          )}
+        </div>
+      )}
 
       {(abilityFlash || lastCrit) && (
         <div

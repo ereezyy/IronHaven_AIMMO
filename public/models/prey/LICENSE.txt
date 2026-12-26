@@ -1,0 +1,6 @@
+Quaternius Ultimate Animated Animal Pack (selected models)
+Source: https://quaternius.com/packs/ultimateanimatedanimals.html
+Vendored via Quaternius CC0 showcase mirror (trebeljahr/quaternius-showcase)
+License: CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+Credit: Quaternius (https://quaternius.com) — appreciated, not required.
+Files: Fox.glb, Wolf.glb, Stag.glb, Bull.glb

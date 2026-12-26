@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import CharacterModel from './CharacterModel';
+import NpcModel, { type NpcAnimState } from './NpcModel';
 import { radialTexture } from './AmbientVFX';
 import { pushMoney } from './CombatFeedback';
 import { pushLoot } from './LootBeacons';
@@ -45,6 +45,19 @@ interface NPCManagerProps {
   explosionApi: React.MutableRefObject<ExplosionFn | null>;
   /** Live minimap blips — written every frame, no React re-renders. */
   blipsRef?: React.MutableRefObject<NpcBlip[]>;
+  /** DEV QA: full living roster snapshot, rewritten every frame. */
+  rosterRef?: React.MutableRefObject<
+    {
+      id: string;
+      name: string;
+      type: string;
+      mood: string;
+      health: number;
+      maxHealth: number;
+      x: number;
+      z: number;
+    }[]
+  >;
 }
 
 const NPCManager: React.FC<NPCManagerProps> = ({
@@ -55,6 +68,7 @@ const NPCManager: React.FC<NPCManagerProps> = ({
   attackApi,
   explosionApi,
   blipsRef,
+  rosterRef,
 }) => {
   const npcs = useMemo(() => createNpcs(count, seed), [count, seed]);
   const groups = useRef<(THREE.Group | null)[]>([]);
@@ -62,9 +76,21 @@ const NPCManager: React.FC<NPCManagerProps> = ({
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const bars = useRef<(THREE.Group | null)[]>([]);
   const lastNearest = useRef<string | null>(null);
-  // Per-NPC animation speed feeds (plain refs, no re-renders).
-  const speedRefs = useMemo(() => npcs.map(() => ({ current: 0 })), [npcs]);
   const prevPos = useMemo(() => npcs.map((n) => ({ x: n.x, z: n.z })), [npcs]);
+  const animStates = useRef(
+    npcs.map(
+      (): NpcAnimState => ({
+        mood: 'calm',
+        moving: false,
+        hitFlash: 0,
+      })
+    )
+  );
+  const animRefs = useRef(
+    npcs.map((_, i) => ({
+      current: animStates.current[i],
+    }))
+  );
 
   // Ink-splatter burst pool — a single Points cloud mutated in-place per frame.
   const PARTICLE_COUNT = 300;
@@ -167,16 +193,21 @@ const NPCManager: React.FC<NPCManagerProps> = ({
         const hit = (headshot: boolean) => {
           const events: NpcEvent[] = [];
           damageNpc(target, headshot ? Math.round(damage * 2) : damage, events);
-          knockbackNpc(target, playerPosRef.current.x, playerPosRef.current.z, 0.25);
+          knockbackNpc(
+            target,
+            playerPosRef.current.x,
+            playerPosRef.current.z,
+            0.25
+          );
           const killed = events.some((e) => e.kind === 'kill');
           // Kill → big, fast eruption; hit → small splatter.
           if (killed) {
             spawnBurst(target.x, 1.1, target.z, 34, 1.7);
             triggerHitstop();
             pushLoot(target.x, 1.1, target.z);
-            const ke = events.find(
-              (e) => e.kind === 'kill'
-            ) as { money?: number } | undefined;
+            const ke = events.find((e) => e.kind === 'kill') as
+              | { money?: number }
+              | undefined;
             if (ke) {
               pushMoney(target.x, 1.7, target.z, ke.money ?? 0);
               gameAudio.play('cash', 0.2);
@@ -243,7 +274,11 @@ const NPCManager: React.FC<NPCManagerProps> = ({
       prevPos[i].x = npc.x;
       prevPos[i].z = npc.z;
       const instant = dead ? 0 : Math.sqrt(pdx * pdx + pdz * pdz) / dt;
-      speedRefs[i].current += (instant - speedRefs[i].current) * 0.2;
+      const st = animStates.current[i];
+      st.mood = npc.mood;
+      st.moving = !dead && instant > 0.35;
+      st.hitFlash = npc.hitFlash;
+      animRefs.current[i].current = st;
 
       const frac = npc.health / npc.maxHealth;
       const bar = bars.current[i];
@@ -282,6 +317,19 @@ const NPCManager: React.FC<NPCManagerProps> = ({
       blipsRef.current = blips;
     }
 
+    if (rosterRef) {
+      rosterRef.current = npcs.map((npc) => ({
+        id: npc.id,
+        name: npc.name,
+        type: npc.type,
+        mood: npc.mood,
+        health: npc.health,
+        maxHealth: npc.maxHealth,
+        x: npc.x,
+        z: npc.z,
+      }));
+    }
+
     // Advance the ink-splatter pool — gravity, integrate, retire expired points.
     const pos = particlePos;
     const vel = particleVel.current;
@@ -315,11 +363,21 @@ const NPCManager: React.FC<NPCManagerProps> = ({
           ref={(el) => (groups.current[i] = el)}
           position={[npc.x, 1, npc.z]}
         >
-          {/* Rigged animated character (shared GLTF, skeleton-cloned). */}
-          <group position={[0, -1, 0]} rotation={[0, Math.PI, 0]}>
-            <CharacterModel
-              speedRef={speedRefs[i]}
-              tint={npc.type === 'police' ? '#7d94b8' : '#b9a98f'}
+          <group position={[0, -1, 0]}>
+            <NpcModel
+              type={npc.type}
+              tint={
+                npc.type === 'police'
+                  ? '#7d94b8'
+                  : npc.type === 'boss'
+                    ? '#a855f7'
+                    : npc.type === 'hitman'
+                      ? '#c03a30'
+                      : npc.type === 'gangster'
+                        ? '#8a6a4a'
+                        : '#b9a98f'
+              }
+              stateRef={animRefs.current[i]}
             />
           </group>
           {/* Mood indicator — small marker over the head whose color

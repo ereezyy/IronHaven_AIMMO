@@ -1,0 +1,5 @@
+Quaternius Cyberpunk Pack (selected models)
+Source: https://quaternius.com (cyberpunk pack) / showcase mirror trebeljahr/quaternius-showcase
+License: CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+Credit: Quaternius (https://quaternius.com) — appreciated, not required.
+Files: Character.glb, Enemy_2Legs.glb, Enemy_Large.glb

@@ -360,22 +360,19 @@ export function levelUpCutscene(level: number): CutsceneScript {
 export function deathCutscene(cashLost: number): CutsceneScript {
   return {
     id: 'death',
-    name: 'Wasted',
+    name: 'Down',
     skippable: true,
     letterbox: true,
     beats: [
       {
         id: 'wasted',
         chapter: 'critical',
-        title: 'Wasted.',
+        title: "The Haven doesn't remember your name.",
         body:
           cashLost > 0
-            ? `$${cashLost} hit the asphalt. Heat dies with you. Get back up.`
-            : 'No cash left to drop. Only pride. Respawn and try again.',
-        subtitle:
-          cashLost > 0
-            ? `Cash loss: $${cashLost}. Respawn. Adapt. Do not make the same mistake twice.`
-            : 'Empty pockets. Full lesson. Respawn.',
+            ? `$${cashLost} hit the asphalt. Heat dies with you.`
+            : 'Empty pockets. Full lesson.',
+        subtitle: 'GET UP',
         speaker: 'SYSTEM',
         voice: 'hostile',
         durationMs: 4200,

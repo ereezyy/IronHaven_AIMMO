@@ -28,12 +28,15 @@ import {
   aimStrength,
   recoilKick,
 } from '../game/fireAim';
+import {
+  locomotionClip,
+  locomotionTimeScale,
+  type LocoClip,
+} from '../game/locomotion';
 
 const MODEL_URL = '/models/soldier.glb';
 
-// Blend thresholds (m/s): idle below WALK, run above RUN, walk in between.
-const WALK_SPEED = 0.3;
-const RUN_SPEED = 5;
+const BLEND_SEC = 0.2;
 
 // The soldier.glb second material zone — recolored for the accent2 swatch.
 const VISOR_MAT = 'Vanguard_VisorMat';
@@ -60,6 +63,7 @@ interface CharacterModelProps {
   /** Optional ref that receives a "flash" trigger for hit feedback. */
   flashRef?: React.MutableRefObject<number>;
   /** 1→0 pulse when the player fires; raises the weapon off the hip. */
+  aiming?: React.MutableRefObject<boolean>;
   fireRef?: React.MutableRefObject<number>;
   /** When true, plays the procedural death collapse (Stage D). */
   deadRef?: React.MutableRefObject<boolean>;
@@ -205,6 +209,7 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   bodyScale = 1,
   parts,
   flashRef,
+  aiming,
   fireRef,
   deadRef,
   crouchRef,
@@ -217,7 +222,7 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   // Clone with skeleton so every player instance animates independently.
   const clone = useMemo(() => SkeletonUtils.clone(scene), [scene]);
   const { actions, mixer } = useAnimations(animations, group);
-  const current = useRef<string>('Idle');
+  const current = useRef<LocoClip>('Idle');
   const materials = useRef<THREE.MeshStandardMaterial[]>([]);
   // Seconds since death started; -1 while alive (collapse not running).
   const deathClock = useRef(-1);
@@ -242,18 +247,14 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
     return found;
   }, [clone]);
 
+  const targetRotation = useMemo(() => new THREE.Quaternion(), []);
   const aimBones = useMemo(() => {
-    const found: { bone: THREE.Bone; amplitude: [number, number, number] }[] =
-      [];
-    for (const f of FIRE_AIM) {
+    return FIRE_AIM.flatMap(({ bone, offset }) => {
       const obj =
-        clone.getObjectByName(f.bone.replace(/:/g, '')) ??
-        clone.getObjectByName(f.bone);
-      if (obj && (obj as THREE.Bone).isBone) {
-        found.push({ bone: obj as THREE.Bone, amplitude: f.amplitude });
-      }
-    }
-    return found;
+        clone.getObjectByName(bone.replace(/:/g, '')) ??
+        clone.getObjectByName(bone);
+      return obj instanceof THREE.Bone ? [{ bone: obj, offset }] : [];
+    });
   }, [clone]);
 
   // Anchor points for procedural gear, derived once from the model's bounds.
@@ -309,30 +310,34 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   }, [clone, tint, accent, accent2]);
 
   useEffect(() => {
-    actions.Idle?.play();
-    current.current = 'Idle';
-  }, [actions]);
-
-  useFrame((_, delta) => {
-    const speed = speedRef.current;
-    const next =
-      speed > RUN_SPEED ? 'Run' : speed > WALK_SPEED ? 'Walk' : 'Idle';
-
-    if (next !== current.current) {
-      const from = actions[current.current];
-      const to = actions[next];
-      if (to) {
-        to.reset().play();
-        if (from) to.crossFadeFrom(from, 0.25, false);
-        current.current = next;
-      }
+    // TPose is a 0-duration bind clip — never enable it.
+    const tpose = actions.TPose;
+    if (tpose) {
+      tpose.stop();
+      tpose.enabled = false;
     }
+    actions.Idle?.reset().fadeIn(BLEND_SEC).play();
+    current.current = 'Idle';
+    return () => {
+      mixer.stopAllAction();
+    };
+  }, [actions, mixer]);
 
-    // Scale playback so foot speed roughly tracks ground speed.
-    if (current.current === 'Walk') mixer.timeScale = Math.max(0.6, speed / 2);
-    else if (current.current === 'Run')
-      mixer.timeScale = Math.max(0.8, speed / 6);
-    else mixer.timeScale = 1;
+  useFrame(({ camera }, delta) => {
+    const speed = speedRef.current;
+    if (!deadRef?.current) {
+      const next = locomotionClip(speed, current.current);
+      if (next !== current.current) {
+        const from = actions[current.current];
+        const to = actions[next];
+        if (to) {
+          from?.fadeOut(BLEND_SEC);
+          to.reset().fadeIn(BLEND_SEC).play();
+          current.current = next;
+        }
+      }
+      mixer.timeScale = locomotionTimeScale(current.current, speed);
+    }
 
     // Hit flash: decay emissive without touching React state.
     if (flashRef && flashRef.current > 0) {
@@ -360,20 +365,29 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
     // Fire raise: lift the right arm so the hand-parented blaster comes up
     // to a shooting pose instead of hanging at rest. Applied after flinch
     // so a shot still reads as "gun up" even if a hit landed the same frame.
+    // Show the first kick even if the preceding frame was slow.
+    const pulse = fireRef?.current ?? 0;
     if (fireRef && fireRef.current > 0) {
       fireRef.current = Math.max(
         0,
         fireRef.current - delta * FIRE_AIM_DECAY_PER_SEC
       );
     }
-    const aim = deadRef?.current ? 0 : aimStrength(fireRef?.current ?? 0);
-    const kick = deadRef?.current ? 0 : recoilKick(fireRef?.current ?? 0);
+    const aim = deadRef?.current ? 0 : aiming?.current ? 1 : aimStrength(pulse);
+
     if (aim > 0.001) {
-      const k = aim + kick * 0.22;
-      for (const { bone, amplitude } of aimBones) {
-        bone.rotation.x += amplitude[0] * k;
-        bone.rotation.y += amplitude[1] * k;
-        bone.rotation.z += amplitude[2] * k;
+      const kick = recoilKick(pulse) * 0.09;
+      // Resolve in parent space from shoulder to palm. Local Euler nudges
+      // pointed the barrel backwards when layered onto the idle animation.
+      for (const { bone, offset } of aimBones) {
+        if (!bone.parent) continue;
+        bone.parent
+          .getWorldQuaternion(targetRotation)
+          .invert()
+          .multiply(camera.quaternion)
+          .multiply(offset);
+        bone.quaternion.slerp(targetRotation, aim);
+        if (bone.name.endsWith('RightHand')) bone.rotateX(-kick);
       }
     }
 

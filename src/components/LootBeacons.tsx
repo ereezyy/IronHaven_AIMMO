@@ -21,7 +21,7 @@ const BEACON_MS = 15_000;
 
 const LootBeacons: React.FC = () => {
   const [beacons, setBeacons] = useState<Beacon[]>([]);
-  const group = useRef<THREE.Group>(null);
+  const pulseRefs = useRef<(THREE.Group | null)[]>([]);
 
   useEffect(() => {
     pushFn = (b) => setBeacons((prev) => [...prev.slice(-7), b]);
@@ -36,25 +36,56 @@ const LootBeacons: React.FC = () => {
       const kept = prev.filter((b) => now - b.atMs < BEACON_MS);
       return kept.length === prev.length ? prev : kept;
     });
-    if (group.current) {
-      group.current.scale.setScalar(0.9 + 0.2 * Math.sin(now * 0.005));
+    // Per-beacon pulse so multiple drops don't throb in lockstep.
+    for (let i = 0; i < beacons.length; i++) {
+      const g = pulseRefs.current[i];
+      if (!g) continue;
+      const phase = now * 0.005 + i * 1.7;
+      g.scale.setScalar(0.88 + 0.22 * Math.sin(phase));
     }
   });
 
   return (
-    <group ref={group}>
+    <group>
       {beacons.map((b, i) => (
-        <mesh key={i} position={[b.x, b.y + 1.5, b.z]}>
-          <cylinderGeometry args={[0.12, 0.12, 3, 8]} />
-          <meshBasicMaterial
+        <group
+          key={`${b.atMs}-${i}`}
+          ref={(el) => {
+            pulseRefs.current[i] = el;
+          }}
+          position={[b.x, b.y, b.z]}
+        >
+          {/* Ground disc — readable from first-person at 10–15 m. */}
+          <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.55, 16]} />
+            <meshBasicMaterial
+              color="#c9a15a"
+              transparent
+              opacity={0.35}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh position={[0, 1.6, 0]}>
+            <cylinderGeometry args={[0.22, 0.22, 3.2, 8]} />
+            <meshBasicMaterial
+              color="#c9a15a"
+              transparent
+              opacity={0.78}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+          <pointLight
             color="#c9a15a"
-            transparent
-            opacity={0.75}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            toneMapped={false}
+            intensity={1.4}
+            distance={8}
+            decay={2}
+            position={[0, 1.2, 0]}
           />
-        </mesh>
+        </group>
       ))}
     </group>
   );

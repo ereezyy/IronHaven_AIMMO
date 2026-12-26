@@ -116,6 +116,9 @@ export interface PreyEvent {
   money?: number;
   preyId?: PreyId;
   name?: string;
+  /** World position at kill — loot / money pop anchors. */
+  x?: number;
+  z?: number;
 }
 
 function mulberry32(seed: number): () => number {
@@ -272,6 +275,8 @@ export function damagePrey(
       money: def.money,
       preyId: p.defId,
       name: def.name,
+      x: p.x,
+      z: p.z,
     });
   }
 }

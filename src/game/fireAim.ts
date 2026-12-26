@@ -1,21 +1,20 @@
-// Additive fire-aim pose for the soldier rig.
-// Same mixer-then-nudge convention as hitReaction: Idle/Walk/Run already
-// posed the skeleton this frame; we layer a right-arm raise so the weapon
-// (parented to mixamorig:RightHand) comes up instead of hanging at rest.
+import { Euler, Quaternion } from 'three';
 
-import type { BoneFlinch } from './hitReaction';
+// Each bone extends along +Y. The grip rotates the barrel from +Z into +Y.
+// Bend the elbow below the sightline, then align the hand with camera -Z.
+const forward = (bend: number) =>
+  new Quaternion().setFromEuler(
+    new Euler(Math.PI / 2 + bend, Math.PI, 0, 'YXZ')
+  );
 
-/**
- * Mixamo idle hangs the right arm at the hip, so the blaster sits holstered.
- * These amplitudes are large on purpose — a 0.3 rad flinch would not read as
- * "raised to fire". Tuned against mixamorig local axes on soldier.glb.
- */
-export const FIRE_AIM: BoneFlinch[] = [
-  { bone: 'mixamorig:Spine2', amplitude: [0.1, 0.04, 0] },
-  { bone: 'mixamorig:RightShoulder', amplitude: [0.28, 0.08, 0.62] },
-  { bone: 'mixamorig:RightArm', amplitude: [-1.22, 0.18, -0.52] },
-  { bone: 'mixamorig:RightForeArm', amplitude: [-0.42, 0.05, 0.16] },
-  { bone: 'mixamorig:RightHand', amplitude: [-0.28, 0.06, 0.38] },
+export const FIRE_AIM = [
+  {
+    bone: 'mixamorig:RightShoulder',
+    offset: new Quaternion().setFromEuler(new Euler(0, 0, -Math.PI / 2)),
+  },
+  { bone: 'mixamorig:RightArm', offset: forward(0.58) },
+  { bone: 'mixamorig:RightForeArm', offset: forward(-0.42) },
+  { bone: 'mixamorig:RightHand', offset: forward(0) },
 ];
 
 /**

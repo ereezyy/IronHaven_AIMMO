@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { CONTROLS_ROWS, markControlsCardSeen } from '../game/onboarding';
 import { gameAudio } from '../lib/gameAudio';
 import {
-  MODAL_BACKDROP,
   BEZEL_OUTER,
   BEZEL_INNER,
   EASE,
@@ -15,6 +14,10 @@ interface ControlsCardProps {
   onClose: () => void;
 }
 
+/**
+ * First-drop controls cheat-sheet. Non-blocking side panel so WASD / look / fire
+ * stay live the moment the player lands in the district.
+ */
 const ControlsCard: React.FC<ControlsCardProps> = ({ onClose }) => {
   const close = () => {
     markControlsCardSeen();
@@ -24,37 +27,26 @@ const ControlsCard: React.FC<ControlsCardProps> = ({ onClose }) => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (
-        e.code === 'Enter' ||
-        e.code === 'Space' ||
-        e.code === 'Escape' ||
-        e.code === 'KeyX'
-      ) {
+      if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyX') {
         e.preventDefault();
-        e.stopPropagation();
         close();
       }
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   return (
     <div
       data-hud-anim
-      className={MODAL_BACKDROP}
-      style={{
-        zIndex: Z.modalTop,
-        animation: `hudBackdropIn 0.3s ${EASE.out} both`,
-      }}
-      onClick={close}
+      className="pointer-events-none absolute inset-0 font-mono"
+      style={{ zIndex: Z.modalTop }}
     >
       <style>{HUD_KEYFRAMES}</style>
       <div
         data-hud-anim
-        className={`${BEZEL_OUTER} w-full max-w-md mx-3 max-h-[88vh] flex flex-col p-[3px]`}
+        className={`${BEZEL_OUTER} pointer-events-auto absolute right-4 top-1/2 w-full max-w-sm -translate-y-1/2 max-h-[min(88vh,640px)] flex flex-col p-[3px]`}
         style={{ animation: `hudShellIn 0.42s ${EASE.out} both` }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className={`${BEZEL_INNER} flex flex-col min-h-0 flex-1`}>
           <div className="border-b border-[#141517] px-5 py-4 flex justify-between items-center">

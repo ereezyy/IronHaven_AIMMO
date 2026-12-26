@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  kickFraction,
+  fireFov,
+  scorchAlpha,
   recoilFor,
   recoilOffset,
   hitstopScale,
@@ -90,21 +93,20 @@ describe('damage numbers', () => {
 
   it('stays opaque until the last 200ms, then fades to zero', () => {
     expect(damageAlpha(0)).toBeCloseTo(1, 6);
-    expect(damageAlpha(DAMAGE_NUMBER_MS - DAMAGE_NUMBER_FADE_MS - 1)).toBeCloseTo(
-      1,
-      6
-    );
+    expect(
+      damageAlpha(DAMAGE_NUMBER_MS - DAMAGE_NUMBER_FADE_MS - 1)
+    ).toBeCloseTo(1, 6);
     expect(damageAlpha(DAMAGE_NUMBER_MS)).toBeCloseTo(0, 6);
   });
 });
 
 describe('hitstop', () => {
-  it('drops the frame time-scale to 0.08 for 45ms then restores', () => {
+  it('drops the frame time-scale to 0.08 for HITSTOP_MS then restores', () => {
     const t0 = 1000;
     triggerHitstop(t0);
     expect(frameTimeScale(t0)).toBe(HITSTOP_TIME_SCALE);
-    expect(frameTimeScale(t0 + 44)).toBe(HITSTOP_TIME_SCALE);
-    expect(frameTimeScale(t0 + 45)).toBe(1);
+    expect(frameTimeScale(t0 + HITSTOP_MS - 1)).toBe(HITSTOP_TIME_SCALE);
+    expect(frameTimeScale(t0 + HITSTOP_MS)).toBe(1);
     expect(frameTimeScale(t0 + 1000)).toBe(1);
   });
 
@@ -114,5 +116,28 @@ describe('hitstop', () => {
     expect(frameTimeScale(t0)).toBeCloseTo(0.25, 6);
     expect(frameTimeScale(t0 + 399)).toBeCloseTo(0.25, 6);
     expect(frameTimeScale(t0 + 400)).toBe(1);
+  });
+});
+
+describe('shot feedback envelopes', () => {
+  it('rejects mixed clock timestamps and idle recoil', () => {
+    expect(kickFraction(500 - 1700000000000, 90)).toBe(0);
+    expect(kickFraction(0, 0)).toBe(0);
+    expect(kickFraction(0, 90)).toBe(1);
+    expect(kickFraction(35, 70)).toBeCloseTo(0.5);
+    expect(kickFraction(90, 90)).toBe(0);
+  });
+
+  it('returns to the sprint baseline without accumulating FOV', () => {
+    expect(fireFov(0)).toBeCloseTo(0.8);
+    expect(fireFov(20)).toBeCloseTo(0.4);
+    expect(fireFov(40)).toBe(0);
+    expect(fireFov(200)).toBe(0);
+  });
+
+  it('holds a scorch for twenty seconds before fading', () => {
+    expect(scorchAlpha(20000)).toBeCloseTo(0.82);
+    expect(scorchAlpha(20500)).toBeCloseTo(0.41);
+    expect(scorchAlpha(21000)).toBe(0);
   });
 });

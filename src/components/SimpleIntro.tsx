@@ -31,7 +31,8 @@ const SimpleIntro: React.FC<SimpleIntroProps> = ({ onComplete }) => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') onComplete();
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')
+        onComplete();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -84,9 +85,7 @@ const SimpleIntro: React.FC<SimpleIntroProps> = ({ onComplete }) => {
         style={{ color: '#8a8d92' }}
       >
         <span>IRONHAVEN / cold boot</span>
-        <span>
-          {String(t).padStart(2, '0')}:0{BOOT_SECONDS - t} remain
-        </span>
+        <span>Esc to skip · {Math.max(0, BOOT_SECONDS - t)}s</span>
       </div>
 
       {/* Wordmark + premium generated title art */}

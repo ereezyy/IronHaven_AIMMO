@@ -255,3 +255,124 @@ export function emptyCounters(): BoardCounters {
     factionJoined: 0,
   };
 }
+
+/** Sequential street chain — Dead Circuit → Neon Killbox → Titan Crater. */
+export interface ChainStep {
+  id: string;
+  zoneId: string;
+  zoneLabel: string;
+  title: string;
+  blurb: string;
+  kind: DailyKind;
+  target: number;
+  rewardMoney: number;
+  rewardXp: number;
+  rewardSp: number;
+}
+
+export const STREET_CHAIN: ChainStep[] = [
+  {
+    id: 'chain_dead_circuit',
+    zoneId: 'pve_north',
+    zoneLabel: 'Dead Circuit',
+    title: 'Dead Circuit run',
+    blurb: 'Thin hostiles in Dead Circuit. Unlock the Killbox.',
+    kind: 'kills',
+    // Cumulative session kills so steps unlock in order without per-step baselines.
+    target: 5,
+    rewardMoney: 450,
+    rewardXp: 120,
+    rewardSp: 0,
+  },
+  {
+    id: 'chain_neon_killbox',
+    zoneId: 'pvp_rooftops',
+    zoneLabel: 'Neon Killbox',
+    title: 'Neon Killbox heat',
+    blurb: 'Score kills under the neon. The crater opens next.',
+    kind: 'kills',
+    target: 13,
+    rewardMoney: 700,
+    rewardXp: 180,
+    rewardSp: 1,
+  },
+  {
+    id: 'chain_titan_crater',
+    zoneId: 'boss_crater',
+    zoneLabel: 'Titan Crater',
+    title: 'Titan Crater',
+    blurb: 'Something built the crater. Put it down.',
+    kind: 'kills',
+    target: 25,
+    rewardMoney: 1200,
+    rewardXp: 300,
+    rewardSp: 1,
+  },
+];
+
+const CHAIN_STORAGE = 'ironhaven-street-chain';
+
+export function loadChainIndex(): number {
+  try {
+    const raw = localStorage.getItem(CHAIN_STORAGE);
+    if (!raw) return 0;
+    const n = Number(JSON.parse(raw).index);
+    return Number.isFinite(n)
+      ? Math.max(0, Math.min(STREET_CHAIN.length, n))
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveChainIndex(index: number): void {
+  try {
+    localStorage.setItem(
+      CHAIN_STORAGE,
+      JSON.stringify({
+        index: Math.max(0, Math.min(STREET_CHAIN.length, index)),
+      })
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Active chain job as a DailyJob, or null when the chain is finished. */
+export function chainJobAt(
+  index: number,
+  counters: BoardCounters
+): DailyJob | null {
+  const step = STREET_CHAIN[index];
+  if (!step) return null;
+  const progress =
+    step.kind === 'kills'
+      ? counters.totalKills
+      : step.kind === 'hunt'
+        ? counters.huntKills
+        : 0;
+  return {
+    id: step.id,
+    kind: step.kind,
+    title: step.title,
+    blurb: `${step.zoneLabel} · ${step.blurb}`,
+    target: step.target,
+    rewardMoney: step.rewardMoney,
+    rewardXp: step.rewardXp,
+    rewardSp: step.rewardSp,
+    progress: Math.min(step.target, progress),
+    claimed: false,
+  };
+}
+
+/** Claim the current chain step when complete; returns the new index. */
+export function advanceChain(
+  index: number,
+  counters: BoardCounters
+): { index: number; claimed: DailyJob | null } {
+  const job = chainJobAt(index, counters);
+  if (!job || !isJobComplete(job)) return { index, claimed: null };
+  const next = index + 1;
+  saveChainIndex(next);
+  return { index: next, claimed: { ...job, claimed: true } };
+}

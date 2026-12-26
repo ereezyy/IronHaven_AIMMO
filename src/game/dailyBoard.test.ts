@@ -5,6 +5,9 @@ import {
   isJobComplete,
   utcDayKey,
   emptyCounters,
+  STREET_CHAIN,
+  chainJobAt,
+  advanceChain,
 } from './dailyBoard';
 import { emptyTerritory, tickTerritory, controlBonus } from './territory';
 import { spawnGhosts, ghostPosition } from './ghostRunners';
@@ -31,6 +34,24 @@ describe('daily board', () => {
     c.factionJoined = 1;
     const r = refreshProgress(b, c);
     expect(r.dailies.every((j) => isJobComplete(j))).toBe(true);
+  });
+
+  it('street chain unlocks Dead Circuit → Killbox → Crater', () => {
+    expect(STREET_CHAIN).toHaveLength(3);
+    expect(STREET_CHAIN[0].zoneLabel).toBe('Dead Circuit');
+    expect(STREET_CHAIN[1].zoneLabel).toBe('Neon Killbox');
+    expect(STREET_CHAIN[2].zoneLabel).toBe('Titan Crater');
+    const c = emptyCounters();
+    c.totalKills = 5;
+    const first = chainJobAt(0, c);
+    expect(first && isJobComplete(first)).toBe(true);
+    const advanced = advanceChain(0, c);
+    expect(advanced.index).toBe(1);
+    expect(advanced.claimed?.id).toBe('chain_dead_circuit');
+    c.totalKills = 12;
+    expect(isJobComplete(chainJobAt(1, c)!)).toBe(false);
+    c.totalKills = 13;
+    expect(isJobComplete(chainJobAt(1, c)!)).toBe(true);
   });
 });
 
