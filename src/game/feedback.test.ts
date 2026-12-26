@@ -101,12 +101,12 @@ describe('damage numbers', () => {
 });
 
 describe('hitstop', () => {
-  it('drops the frame time-scale to 0.08 for 45ms then restores', () => {
+  it('drops the frame time-scale to 0.08 for HITSTOP_MS then restores', () => {
     const t0 = 1000;
     triggerHitstop(t0);
     expect(frameTimeScale(t0)).toBe(HITSTOP_TIME_SCALE);
-    expect(frameTimeScale(t0 + 44)).toBe(HITSTOP_TIME_SCALE);
-    expect(frameTimeScale(t0 + 45)).toBe(1);
+    expect(frameTimeScale(t0 + HITSTOP_MS - 1)).toBe(HITSTOP_TIME_SCALE);
+    expect(frameTimeScale(t0 + HITSTOP_MS)).toBe(1);
     expect(frameTimeScale(t0 + 1000)).toBe(1);
   });
 

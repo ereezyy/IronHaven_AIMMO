@@ -27,7 +27,8 @@ export function recoilFor(weaponType: string): RecoilSpec {
 
 /** Hitstop: local time-scale drops to this for a kill-only pause. */
 export const HITSTOP_TIME_SCALE = 0.08;
-export const HITSTOP_MS = 45;
+/** Long enough to read as a confirm without feeling laggy. */
+export const HITSTOP_MS = 90;
 
 /** Time-scale for the hitstop window (1 = real time outside the window). */
 export function hitstopScale(elapsedMs: number): number {

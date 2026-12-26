@@ -28,12 +28,15 @@ import {
   aimStrength,
   recoilKick,
 } from '../game/fireAim';
+import {
+  locomotionClip,
+  locomotionTimeScale,
+  type LocoClip,
+} from '../game/locomotion';
 
 const MODEL_URL = '/models/soldier.glb';
 
-// Blend thresholds (m/s): idle below WALK, run above RUN, walk in between.
-const WALK_SPEED = 0.3;
-const RUN_SPEED = 5;
+const BLEND_SEC = 0.2;
 
 // The soldier.glb second material zone — recolored for the accent2 swatch.
 const VISOR_MAT = 'Vanguard_VisorMat';
@@ -219,7 +222,7 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   // Clone with skeleton so every player instance animates independently.
   const clone = useMemo(() => SkeletonUtils.clone(scene), [scene]);
   const { actions, mixer } = useAnimations(animations, group);
-  const current = useRef<string>('Idle');
+  const current = useRef<LocoClip>('Idle');
   const materials = useRef<THREE.MeshStandardMaterial[]>([]);
   // Seconds since death started; -1 while alive (collapse not running).
   const deathClock = useRef(-1);
@@ -307,33 +310,34 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
   }, [clone, tint, accent, accent2]);
 
   useEffect(() => {
-    actions.Idle?.play();
+    // TPose is a 0-duration bind clip — never enable it.
+    const tpose = actions.TPose;
+    if (tpose) {
+      tpose.stop();
+      tpose.enabled = false;
+    }
+    actions.Idle?.reset().fadeIn(BLEND_SEC).play();
     current.current = 'Idle';
-  }, [actions]);
+    return () => {
+      mixer.stopAllAction();
+    };
+  }, [actions, mixer]);
 
   useFrame(({ camera }, delta) => {
     const speed = speedRef.current;
-    // Never select TPose — it exists on soldier.glb but is not a locomotion clip.
-    const next =
-      speed > RUN_SPEED ? 'Run' : speed > WALK_SPEED ? 'Walk' : 'Idle';
-
-    if (next !== current.current) {
-      const from = actions[current.current];
-      const to = actions[next];
-      if (to && next !== 'TPose') {
-        to.enabled = true;
-        to.setEffectiveWeight(1);
-        to.reset().play();
-        if (from && from !== to) to.crossFadeFrom(from, 0.22, false);
-        current.current = next;
+    if (!deadRef?.current) {
+      const next = locomotionClip(speed, current.current);
+      if (next !== current.current) {
+        const from = actions[current.current];
+        const to = actions[next];
+        if (to) {
+          from?.fadeOut(BLEND_SEC);
+          to.reset().fadeIn(BLEND_SEC).play();
+          current.current = next;
+        }
       }
+      mixer.timeScale = locomotionTimeScale(current.current, speed);
     }
-
-    // Scale playback so foot speed roughly tracks ground speed.
-    if (current.current === 'Walk') mixer.timeScale = Math.max(0.6, speed / 2);
-    else if (current.current === 'Run')
-      mixer.timeScale = Math.max(0.8, speed / 6);
-    else mixer.timeScale = 1;
 
     // Hit flash: decay emissive without touching React state.
     if (flashRef && flashRef.current > 0) {

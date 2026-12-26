@@ -10,6 +10,11 @@ const SIGNS: { text: string; x: number; z: number; color: string }[] = [
   { text: '\u7ACB\u5165\u7981\u6B62', x: 46, z: 14, color: '#a855f7' },
   { text: '\u96FB\u6C17', x: -8, z: 52, color: '#c9a15a' },
   { text: 'REPAIR', x: -12, z: 8, color: '#3ad6ff' },
+  // Spawn-ring densify — readable in the first 10s look.
+  { text: 'SPIRE', x: -9, z: -11, color: '#ff2d2d' },
+  { text: 'BAR', x: 11, z: 5, color: '#ff2d6b' },
+  { text: 'PAWN', x: -5, z: 12, color: '#c9a15a' },
+  { text: 'GUNS', x: 8, z: -14, color: '#3ad6ff' },
 ];
 
 function makeSignTexture(text: string, color: string): THREE.CanvasTexture {

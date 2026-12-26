@@ -13,6 +13,9 @@ import { PREY_VISUALS } from '../game/preyVisuals';
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
 import { useGameStore } from '../store/gameState';
 import { gameAudio } from '../lib/gameAudio';
+import { triggerHitstop } from '../game/feedback';
+import { pushMoney } from './CombatFeedback';
+import { pushLoot } from './LootBeacons';
 import PreyModel, { type PreyAnimState } from './PreyModel';
 
 export type HuntAttackFn = import('../game/ballistics').Attack;
@@ -114,7 +117,12 @@ const HuntLayer: React.FC<HuntLayerProps> = ({
         });
         s.gainXp('hunt', e.xp);
         registerHuntKill();
+        triggerHitstop();
+        pushLoot(e.x ?? 0, 1.1, e.z ?? 0);
+        if ((e.money || 0) > 0)
+          pushMoney(e.x ?? 0, 1.7, e.z ?? 0, e.money || 0);
         gameAudio.play('kill', 0.35);
+        gameAudio.play('cash', 0.28);
         s.addAction(`hunt_${e.preyId}`);
       }
     }
@@ -144,7 +152,12 @@ const HuntLayer: React.FC<HuntLayerProps> = ({
               s.updateStats({ money: s.playerStats.money + (e.money || 0) });
               s.gainXp('hunt', e.xp);
               registerHuntKill();
+              triggerHitstop();
+              pushLoot(best.x, 1.1, best.z);
+              if ((e.money || 0) > 0)
+                pushMoney(best.x, 1.7, best.z, e.money || 0);
               gameAudio.play('kill', 0.4);
+              gameAudio.play('cash', 0.28);
             }
           }
         });

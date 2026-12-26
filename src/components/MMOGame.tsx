@@ -689,12 +689,26 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const rewardedObjectives = useRef<Set<string>>(new Set());
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [muted, setMuted] = useState(() => gameAudio.isMuted());
-  const [scoreOn, setScoreOn] = useState(false);
+  // Cold-path WOW: score starts on so explore→combat music fires without HUD toggle.
+  const [scoreOn, setScoreOn] = useState(true);
   const toggleAudio = useCallback(() => setMuted(gameAudio.toggleMute()), []);
   useEffect(() => {
     music.setMuted(muted || !scoreOn);
     return () => music.setMuted(true);
   }, [muted, scoreOn]);
+  // Unlock generative score on first pointer/key so ENTER has a bed.
+  useEffect(() => {
+    if (!scoreOn || muted) return;
+    const unlock = () => {
+      void music.unlock();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [scoreOn, muted]);
   const [aiReady, setAiReady] = useState(() => llmClient.isConfigured());
   // Adaptive GPU tier — low-end boots on performance; steps down on context loss.
   const [gfxTier, setGfxTier] = useState<GfxTier>(() => resolveBootGfxTier());
@@ -1536,17 +1550,19 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     return () => window.clearInterval(id);
   }, []);
 
-  // First blood one-shot.
+  // First blood one-shot — delay so hitstop / loot / +$ read before letterbox.
   useEffect(() => {
     const k = gameStore.sessionStats.totalKills;
-    if (k > 0 && !firstBloodDone.current && districtDropDone.current) {
-      firstBloodDone.current = true;
+    if (k <= 0 || firstBloodDone.current || !districtDropDone.current) return;
+    firstBloodDone.current = true;
+    const id = window.setTimeout(() => {
       if (!cutsceneRef.current) {
         cutsceneRef.current = true;
         setActiveCutscene(FIRST_BLOOD_CUTSCENE);
         if (document.pointerLockElement) document.exitPointerLock();
       }
-    }
+    }, 1100);
+    return () => window.clearTimeout(id);
   }, [gameStore.sessionStats.totalKills]);
 
   // Pass welcome when subscription flips on.
@@ -1577,6 +1593,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
           ? 'open world · pvp live'
           : 'open world · district'),
     });
+    gameAudio.play('stinger', 0.28);
   }, [zoneLabel, gameStore.pvpEnabled]);
 
   // Siren pulse when heat escalates.
