@@ -99,8 +99,8 @@ export function damageAlpha(elapsedMs: number): number {
 }
 
 /** Muzzle flash sprite + point-light decay, milliseconds. */
-export const MUZZLE_FLASH_MS = 50;
-export const MUZZLE_LIGHT_DECAY_MS = 70;
+export const MUZZLE_FLASH_MS = 75;
+export const MUZZLE_LIGHT_DECAY_MS = 110;
 
 /** Hitmarker tick duration; headshots use the same window, different colour. */
 export const HITMARKER_MS = 120;

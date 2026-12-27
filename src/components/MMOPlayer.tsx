@@ -105,6 +105,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   // we own acceleration, braking and gravity.
   const velocity = useRef(new THREE.Vector3(0, 0, 0));
   const grounded = useRef(true);
+  /** Previous grounded for landing SFX edge-detect. */
+  const wasGrounded = useRef(true);
   const desired = useRef(new THREE.Vector3());
   const outPos = useRef(new THREE.Vector3(0, PLAYER_CAPSULE.centerY, 0));
   const inputRef = useRef(new THREE.Vector3());
@@ -442,7 +444,12 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       .multiplyScalar(delta);
     controller.computeColliderMovement(body.collider(0), desired.current);
     const move = controller.computedMovement();
-    grounded.current = controller.computedGrounded();
+    const nowGrounded = controller.computedGrounded();
+    if (nowGrounded && !wasGrounded.current) {
+      gameAudio.play('landing', 0.22);
+    }
+    wasGrounded.current = nowGrounded;
+    grounded.current = nowGrounded;
     // Reset to the bias value (not 0) while grounded so the branch above
     // keeps pressing down next frame; airborne keeps accumulating gravity.
     if (grounded.current && newVelocity.y < 0) {

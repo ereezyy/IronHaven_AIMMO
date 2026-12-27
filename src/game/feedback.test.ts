@@ -76,7 +76,7 @@ describe('tracerAlpha', () => {
 
 describe('timing constants', () => {
   it('muzzle flash and impact decal lifetimes match the spec', () => {
-    expect(MUZZLE_FLASH_MS).toBe(50);
+    expect(MUZZLE_FLASH_MS).toBe(75);
     expect(IMPACT_DECAL_FADE_MS).toBe(20_000);
   });
 });

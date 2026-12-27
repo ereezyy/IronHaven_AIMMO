@@ -2060,8 +2060,10 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
       );
       bossAttackApi.current?.(bossDmg, shot);
       huntAttackApi.current?.(Math.round(dmg * mods.huntDamage), shot);
-      if (weapon.weaponType !== 'melee')
+      if (weapon.weaponType !== 'melee') {
         gameAudio.shotWeapon(weapon.weaponType, 0.32);
+        gameAudio.play('shell', 0.1);
+      }
 
       // Open-world PvP
       const pos = playerPosRef.current;
@@ -2153,13 +2155,24 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         { duration: headshot ? 260 : 220 }
       );
       if (landed) {
-        // Four ticks for 120 ms; gold on a headshot.
+        // Hard confirm: scale kick + linger — gold on headshot.
         hitmarker.current?.animate(
           [
-            { opacity: 1, color: headshot ? '#ffd24a' : '#ffffff' },
-            { opacity: 0, color: headshot ? '#ffd24a' : '#ffffff' },
+            {
+              opacity: 1,
+              transform: 'scale(1.55)',
+              color: headshot ? '#ffd24a' : '#ffffff',
+            },
+            {
+              opacity: 0,
+              transform: 'scale(1)',
+              color: headshot ? '#ffd24a' : '#ffffff',
+            },
           ],
-          { duration: 120 }
+          {
+            duration: headshot ? 200 : 160,
+            easing: 'cubic-bezier(0.2,0.9,0.2,1)',
+          }
         );
       }
     };
@@ -2490,15 +2503,19 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               />
             </svg>
           </div>
-          <div ref={hitmarker} className="absolute opacity-0">
+          <div
+            ref={hitmarker}
+            className="absolute opacity-0 drop-shadow-[0_0_6px_rgba(255,80,60,0.85)]"
+          >
             <svg
-              width="26"
-              height="26"
-              viewBox="0 0 26 26"
+              width="36"
+              height="36"
+              viewBox="0 0 36 36"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="2.75"
+              strokeLinecap="square"
             >
-              <path d="M6 6l4 4M20 6l-4 4M6 20l4-4M20 20l-4-4" />
+              <path d="M7 7l6 6M29 7l-6 6M7 29l6-6M29 29l-6-6" />
             </svg>
           </div>
           {/* Ammo lives in the dignity HUD (bottom-right). */}
@@ -3150,27 +3167,62 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
 
       {isDead && !activeCutscene && (
         <div
-          className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/85 font-mono"
+          className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono overflow-hidden"
+          style={{
+            background:
+              'radial-gradient(ellipse at 50% 42%, rgba(48,12,14,0.55) 0%, rgba(0,0,0,0.92) 62%, #000 100%)',
+          }}
           onKeyDown={(e) => {
             if (e.code === 'Enter' || e.code === 'Space') respawn();
           }}
         >
-          <div className="text-[12px] tracking-[0.4em] uppercase text-neutral-500">
-            iron haven
+          {/* Scanline plate — Haven system death, not a GTA clone. */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.07]"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,0.35) 3px)',
+            }}
+            aria-hidden
+          />
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-px"
+            style={{
+              background: COLORS.accent,
+              boxShadow: `0 0 18px ${COLORS.accent}`,
+            }}
+            aria-hidden
+          />
+          <div className="text-[10px] tracking-[0.55em] uppercase text-neutral-500">
+            critical · KIA
           </div>
           <div
-            className="mt-3 text-4xl tracking-[0.3em] uppercase"
-            style={{ color: COLORS.accent }}
+            className="mt-5 max-w-[18ch] text-center text-[clamp(1.6rem,4.5vw,2.75rem)] leading-[1.05] tracking-[0.04em] uppercase font-semibold"
+            style={{
+              color: COLORS.accent,
+              textShadow: `0 0 28px rgba(192,58,48,0.55)`,
+            }}
           >
-            wasted
+            The Haven doesn&apos;t remember your name.
+          </div>
+          <div
+            className="mt-6 text-[13px] tracking-[0.55em] uppercase animate-pulse"
+            style={{ color: '#e8e8ea' }}
+          >
+            GET UP
           </div>
           <DeathLessonList penalty={deathPenalty} />
           <button
             autoFocus
             onClick={respawn}
-            className="mt-8 border border-[#222428] px-8 py-3 text-[11px] tracking-[0.28em] uppercase text-neutral-200 hover:bg-[#15171a] transition-colors"
+            className="mt-10 px-10 py-3.5 text-[11px] tracking-[0.32em] uppercase text-neutral-100 transition-colors"
+            style={{
+              border: `1px solid ${COLORS.accent}`,
+              boxShadow: `0 0 24px rgba(192,58,48,0.35)`,
+              background: 'rgba(192,58,48,0.12)',
+            }}
           >
-            respawn · enter
+            get up · enter
           </button>
         </div>
       )}

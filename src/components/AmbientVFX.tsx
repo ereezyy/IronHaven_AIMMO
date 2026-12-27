@@ -250,11 +250,12 @@ const CrowdSprites: React.FC = () => {
   );
 };
 
-// Patrol drones: glowing sprites drifting on slow elliptical paths above
-// the streets — cheap moving skyline detail.
+// Patrol drones: cyan hull + glow trail on slow elliptical paths —
+// readable skyline motion without a GLB.
 const Drones: React.FC = () => {
-  const tex = useMemo(() => radialTexture('rgba(255,120,90,0.95)'), []);
-  const refs = useRef<(THREE.Sprite | null)[]>([]);
+  const glow = useMemo(() => radialTexture('rgba(58,214,255,0.95)'), []);
+  const trail = useMemo(() => radialTexture('rgba(255,120,90,0.7)'), []);
+  const refs = useRef<(THREE.Group | null)[]>([]);
   const paths = useMemo(() => {
     const rand = mulberry32(5150);
     return Array.from({ length: 5 }, () => ({
@@ -271,32 +272,54 @@ const Drones: React.FC = () => {
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     paths.forEach((p, i) => {
-      const s = refs.current[i];
-      if (!s) return;
+      const g = refs.current[i];
+      if (!g) return;
       const a = p.phase + t * p.speed * Math.PI * 2;
-      s.position.set(
-        p.cx + Math.cos(a) * p.rx,
-        p.y + Math.sin(t * 0.7 + p.phase) * 1.2,
-        p.cz + Math.sin(a) * p.rz
-      );
+      const x = p.cx + Math.cos(a) * p.rx;
+      const y = p.y + Math.sin(t * 0.7 + p.phase) * 1.2;
+      const z = p.cz + Math.sin(a) * p.rz;
+      g.position.set(x, y, z);
+      g.rotation.y = -a + Math.PI / 2;
     });
   });
 
   return (
     <group>
       {paths.map((_, i) => (
-        <sprite
-          key={i}
-          ref={(el) => (refs.current[i] = el)}
-          scale={[1.4, 1.4, 1]}
-        >
-          <spriteMaterial
-            map={tex}
-            transparent
-            opacity={0.9}
-            depthWrite={false}
-          />
-        </sprite>
+        <group key={i} ref={(el) => (refs.current[i] = el)}>
+          <mesh>
+            <boxGeometry args={[1.6, 0.28, 0.7]} />
+            <meshStandardMaterial
+              color="#1a2a33"
+              emissive="#3ad6ff"
+              emissiveIntensity={0.55}
+              metalness={0.7}
+              roughness={0.35}
+            />
+          </mesh>
+          <mesh position={[0.55, 0, 0]}>
+            <boxGeometry args={[0.35, 0.12, 0.9]} />
+            <meshBasicMaterial color="#3ad6ff" toneMapped={false} />
+          </mesh>
+          <sprite position={[-1.1, 0, 0]} scale={[1.8, 0.7, 1]}>
+            <spriteMaterial
+              map={trail}
+              transparent
+              opacity={0.55}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+            />
+          </sprite>
+          <sprite position={[0, 0, 0]} scale={[2.2, 2.2, 1]}>
+            <spriteMaterial
+              map={glow}
+              transparent
+              opacity={0.35}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+            />
+          </sprite>
+        </group>
       ))}
     </group>
   );
