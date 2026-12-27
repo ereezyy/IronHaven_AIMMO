@@ -15,8 +15,8 @@ describe('devQa aim helpers', () => {
   });
 
   it('clamps pitch to mouse-look limits', () => {
-    expect(pitchToward(1, 100, 1)).toBeLessThanOrEqual(0.38);
-    expect(pitchToward(1, -100, 1)).toBeGreaterThanOrEqual(-0.75);
+    expect(pitchToward(1, 100, 1)).toBeLessThanOrEqual(0.95);
+    expect(pitchToward(1, -100, 1)).toBeGreaterThanOrEqual(-1.15);
   });
 
   it('levels pitch when target is at eye height', () => {

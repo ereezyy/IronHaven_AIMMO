@@ -14,8 +14,8 @@ export interface RecoilSpec {
 const DEG = Math.PI / 180;
 
 const RECOIL: Record<string, RecoilSpec> = {
-  pistol: { pitch: 0.9 * DEG, roll: 0.25 * DEG, recoverMs: 90 },
-  rifle: { pitch: 0.55 * DEG, roll: 0.2 * DEG, recoverMs: 70 },
+  pistol: { pitch: 1.75 * DEG, roll: 0.35 * DEG, recoverMs: 120 },
+  rifle: { pitch: 1.0 * DEG, roll: 0.28 * DEG, recoverMs: 95 },
 };
 
 const DEFAULT_RECOIL = RECOIL.pistol;
@@ -115,7 +115,7 @@ export function kickFraction(elapsedMs: number, durationMs: number): number {
 }
 
 export function fireFov(elapsedMs: number): number {
-  return 0.8 * kickFraction(elapsedMs, 40);
+  return 2.2 * kickFraction(elapsedMs, 60);
 }
 
 export function scorchAlpha(ageMs: number): number {

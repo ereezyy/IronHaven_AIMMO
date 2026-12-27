@@ -51,6 +51,8 @@ export const PLAYER_MOTION = {
   slideDuration: 0.45,
   dodgeCooldown: 0.8,
   acceleration: 50,
+  /** Grounded stop / reverse — faster than accel so tap-strafe isn't ice. */
+  brakeAcceleration: 140,
   jumpForce: 10,
   gravity: -25,
   groundedBias: -1.25,

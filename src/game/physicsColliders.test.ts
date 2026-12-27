@@ -41,6 +41,9 @@ describe('PLAYER_MOTION', () => {
   it('stays in the intended agile-on-foot range', () => {
     expect(PLAYER_MOTION.sprintSpeed).toBeGreaterThan(PLAYER_MOTION.walkSpeed);
     expect(PLAYER_MOTION.acceleration).toBeGreaterThan(0);
+    expect(PLAYER_MOTION.brakeAcceleration).toBeGreaterThan(
+      PLAYER_MOTION.acceleration
+    );
     expect(PLAYER_MOTION.jumpForce).toBeGreaterThan(0);
     expect(PLAYER_MOTION.gravity).toBeLessThan(0);
     expect(PLAYER_MOTION.groundedBias).toBeLessThan(0);
@@ -63,6 +66,16 @@ describe('PLAYER_MOTION', () => {
       expect(speed).toBe(PLAYER_MOTION.walkSpeed);
     }
   );
+
+  it('brakes to a stop faster than it accelerates from rest', () => {
+    const dt = 1 / 60;
+    let up = 0;
+    for (let i = 0; i < 6; i++)
+      up = approachSpeed(up, PLAYER_MOTION.walkSpeed, dt);
+    let down = PLAYER_MOTION.walkSpeed;
+    for (let i = 0; i < 6; i++) down = approachSpeed(down, 0, dt);
+    expect(PLAYER_MOTION.walkSpeed - down).toBeGreaterThan(up);
+  });
 
   it('orders speeds crouch < walk < sprint', () => {
     expect(PLAYER_MOTION.crouchSpeed).toBeLessThan(PLAYER_MOTION.walkSpeed);

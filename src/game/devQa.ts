@@ -131,7 +131,8 @@ export function pitchToward(
 ): number {
   if (dist < 0.05) return 0;
   const raw = Math.asin(Math.max(-1, Math.min(1, (targetY - eyeY) / dist)));
-  return Math.max(-0.75, Math.min(0.38, raw));
+  // Match LOOK_PITCH_* in mouseSettings (roofs / Spire aimable).
+  return Math.max(-1.15, Math.min(0.95, raw));
 }
 
 function rankedNpcs(

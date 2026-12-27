@@ -8,8 +8,16 @@ export function runSpeed(held: boolean, stamina: number) {
   return motion.sprintSpeed * (0.85 + 0.15 * Math.min(1, stamina / 15));
 }
 
+/**
+ * Approach a target axis speed. Speeding up uses `acceleration`; slowing,
+ * stopping, or reversing uses `brakeAcceleration` so grounded stops feel
+ * planted instead of ice-skating.
+ */
 export function approachSpeed(current: number, target: number, dt: number) {
-  const step = motion.acceleration * dt;
+  const slowing =
+    Math.abs(target) < Math.abs(current) - 1e-6 || current * target < 0;
+  const rate = slowing ? motion.brakeAcceleration : motion.acceleration;
+  const step = rate * dt;
   return current + Math.max(-step, Math.min(step, target - current));
 }
 

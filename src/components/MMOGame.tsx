@@ -403,6 +403,8 @@ const ThirdPersonCamera: React.FC<{
   const { camera } = useThree();
   const [, getKeys] = useKeyboardControls();
   const distance = useRef(3.8);
+  const boomLen = useRef(3.8);
+  const aimLift = useRef(0);
   const offset = useRef(new THREE.Vector3());
   const ideal = useRef(new THREE.Vector3());
   const look = useRef(new THREE.Vector3());
@@ -410,6 +412,7 @@ const ThirdPersonCamera: React.FC<{
   const crouchHeight = useRef(0.64);
   const shoulderSign = useRef(1);
   const prevShoulder = useRef(false);
+  const camReady = useRef(false);
 
   useEffect(() => {
     const handleWheel = (e: WheelEvent) => {
@@ -435,6 +438,12 @@ const ThirdPersonCamera: React.FC<{
     if (shoulderPressed && !prevShoulder.current) shoulderSign.current *= -1;
     prevShoulder.current = shoulderPressed;
 
+    const ads = aiming.current;
+    const wantBoom = ads ? 1.85 : distance.current;
+    boomLen.current += (wantBoom - boomLen.current) * Math.min(1, delta * 14);
+    const wantLift = ads ? 0.1 : 0;
+    aimLift.current += (wantLift - aimLift.current) * Math.min(1, delta * 12);
+
     const recoil = recoilRef.current;
     const age = performance.now() - recoil.startMs;
     const kick = kickFraction(age, recoil.recoverMs);
@@ -446,7 +455,7 @@ const ThirdPersonCamera: React.FC<{
       -Math.cos(rot) * cos
     );
     const origin = originRef.current.copy(target);
-    origin.y += crouchHeight.current;
+    origin.y += crouchHeight.current + aimLift.current;
     // A shoulder view leaves the reticle clear. Pull the boom in at walls.
     const side = offset.current.set(
       Math.cos(rot) * shoulderSign.current,
@@ -459,12 +468,21 @@ const ThirdPersonCamera: React.FC<{
     );
     const back = side.copy(aim).negate();
     const boom = Math.min(
-      distance.current,
+      boomLen.current,
       back.y < 0 ? (origin.y - 0.25) / -back.y : Infinity
     );
     const free = Math.max(0, clearance(origin, back, boom) - 0.12);
     ideal.current.copy(origin).addScaledVector(back, free);
-    camera.position.copy(ideal.current);
+
+    // Spring follow — hard-snap on first frame, then lerp (faster when clipped).
+    if (!camReady.current) {
+      camera.position.copy(ideal.current);
+      camReady.current = true;
+    } else {
+      const err = camera.position.distanceTo(ideal.current);
+      const follow = err > 1.0 ? 22 : 14;
+      camera.position.lerp(ideal.current, Math.min(1, delta * follow));
+    }
 
     // Decaying random camera shake on player damage.
     if (shakeRef.current > 0) {
@@ -481,10 +499,8 @@ const ThirdPersonCamera: React.FC<{
     camera.lookAt(look.current);
     if (kick > 0) camera.rotateZ(recoil.roll * kick);
 
-    // Sprint widens the FOV from actual ground speed, not key state.
-    const targetFov = aiming.current
-      ? 52
-      : 75 + Math.min(1, speedRef.current / 10) * 5;
+    // ADS zooms + pulls boom; sprint widens FOV from ground speed.
+    const targetFov = ads ? 48 : 75 + Math.min(1, speedRef.current / 10) * 9;
     fov.current += (targetFov - fov.current) * Math.min(1, delta * 12);
     const perspective = camera as THREE.PerspectiveCamera;
     perspective.fov = fov.current + (kick > 0 ? fireFov(age) : 0);
@@ -1733,11 +1749,14 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
         canLook(event.target) &&
         !inputGate.blocked &&
         !['melee', 'throwable', 'consumable'].includes(gun.weaponType)
-      )
+      ) {
         aiming.current = true;
+        if (reticle.current) reticle.current.style.transform = 'scale(0.7)';
+      }
     };
     const reset = () => {
       aiming.current = false;
+      if (reticle.current) reticle.current.style.transform = '';
     };
     const up = (event: MouseEvent) => {
       if (event.button === 2) reset();

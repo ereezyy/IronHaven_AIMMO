@@ -25,23 +25,23 @@ import {
 const DEG = Math.PI / 180;
 
 describe('recoilFor', () => {
-  it('pistol recoils 0.9deg pitch, 0.25deg roll, 90ms recover', () => {
+  it('pistol recoils 1.75deg pitch, 0.35deg roll, 120ms recover', () => {
     const r = recoilFor('pistol');
-    expect(r.pitch).toBeCloseTo(0.9 * DEG, 6);
-    expect(r.roll).toBeCloseTo(0.25 * DEG, 6);
-    expect(r.recoverMs).toBe(90);
+    expect(r.pitch).toBeCloseTo(1.75 * DEG, 6);
+    expect(r.roll).toBeCloseTo(0.35 * DEG, 6);
+    expect(r.recoverMs).toBe(120);
   });
 
-  it('rifle recoils 0.55deg pitch, 0.2deg roll, 70ms recover', () => {
+  it('rifle recoils 1.0deg pitch, 0.28deg roll, 95ms recover', () => {
     const r = recoilFor('rifle');
-    expect(r.pitch).toBeCloseTo(0.55 * DEG, 6);
-    expect(r.roll).toBeCloseTo(0.2 * DEG, 6);
-    expect(r.recoverMs).toBe(70);
+    expect(r.pitch).toBeCloseTo(1.0 * DEG, 6);
+    expect(r.roll).toBeCloseTo(0.28 * DEG, 6);
+    expect(r.recoverMs).toBe(95);
   });
 
   it('falls back to pistol recoil for unknown weapons', () => {
     const r = recoilFor('mystery');
-    expect(r.pitch).toBeCloseTo(0.9 * DEG, 6);
+    expect(r.pitch).toBeCloseTo(1.75 * DEG, 6);
   });
 });
 
@@ -129,9 +129,9 @@ describe('shot feedback envelopes', () => {
   });
 
   it('returns to the sprint baseline without accumulating FOV', () => {
-    expect(fireFov(0)).toBeCloseTo(0.8);
-    expect(fireFov(20)).toBeCloseTo(0.4);
-    expect(fireFov(40)).toBe(0);
+    expect(fireFov(0)).toBeCloseTo(2.2);
+    expect(fireFov(30)).toBeCloseTo(1.1);
+    expect(fireFov(60)).toBe(0);
     expect(fireFov(200)).toBe(0);
   });
 

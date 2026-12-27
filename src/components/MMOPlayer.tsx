@@ -17,7 +17,11 @@ import {
   PLAYER_MOTION,
 } from '../game/physicsColliders';
 import { approachSpeed, canJump, COYOTE_TIME, runSpeed } from '../game/runner';
-import { readMouseSensitivity } from '../game/mouseSettings';
+import {
+  LOOK_PITCH_MAX,
+  LOOK_PITCH_MIN,
+  readMouseSensitivity,
+} from '../game/mouseSettings';
 import { bindMouseLook } from '../game/mouseLook';
 import { inputGate } from '../game/inputGate';
 import { frameTimeScale } from '../game/feedback';
@@ -121,9 +125,12 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   const dodgeCd = useRef(0);
   const prevDodge = useRef(false);
   const dodgeDir = useRef(new THREE.Vector3());
+  /** Active dodge/slide length so fade uses the real duration, not always dodge. */
+  const dodgeLen = useRef(PLAYER_MOTION.dodgeDuration);
   const crouchRef = useRef(0);
   const dodgeRef = useRef(0);
   const airRef = useRef(0);
+  const sensRef = useRef(readMouseSensitivity());
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (
@@ -193,7 +200,10 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       set: (yaw, pitch) => {
         mouseX.current = yaw;
         if (pitch != null) {
-          mouseY.current = Math.max(-0.75, Math.min(0.38, pitch));
+          mouseY.current = Math.max(
+            LOOK_PITCH_MIN,
+            Math.min(LOOK_PITCH_MAX, pitch)
+          );
         }
       },
       get: () => ({ yaw: mouseX.current, pitch: mouseY.current }),
@@ -216,15 +226,32 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       warpApi.current = null;
     };
   }, [warpApi, externalPosRef]);
+  React.useEffect(() => {
+    const refreshSens = () => {
+      sensRef.current = readMouseSensitivity();
+    };
+    refreshSens();
+    window.addEventListener('focus', refreshSens);
+    document.addEventListener('pointerlockchange', refreshSens);
+    return () => {
+      window.removeEventListener('focus', refreshSens);
+      document.removeEventListener('pointerlockchange', refreshSens);
+    };
+  }, []);
+
   React.useEffect(
     () =>
       bindMouseLook(gl.domElement, onLook, (dx, dy) => {
-        const scale =
-          0.002 * readMouseSensitivity() * (aiming.current ? 0.64 : 1);
-        mouseX.current -= dx * scale;
+        // Mild expo curve: large flicks travel farther without laggy smoothing.
+        const curve = (d: number) => {
+          const a = Math.abs(d);
+          return Math.sign(d) * Math.pow(a, 1.1);
+        };
+        const scale = 0.002 * sensRef.current * (aiming.current ? 0.64 : 1);
+        mouseX.current -= curve(dx) * scale;
         mouseY.current = Math.max(
-          -0.75,
-          Math.min(0.38, mouseY.current - dy * scale)
+          LOOK_PITCH_MIN,
+          Math.min(LOOK_PITCH_MAX, mouseY.current - curve(dy) * scale)
         );
       }),
     [gl, aiming, onLook]
@@ -318,7 +345,10 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     if (lookDx || lookDy) {
       mouseX.current += lookDx;
-      mouseY.current = Math.max(-0.75, Math.min(0.38, mouseY.current + lookDy));
+      mouseY.current = Math.max(
+        LOOK_PITCH_MIN,
+        Math.min(LOOK_PITCH_MAX, mouseY.current + lookDy)
+      );
     }
 
     pitchRef.current = mouseY.current;
@@ -326,7 +356,10 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     const moveSpeed = crouch
       ? PLAYER_MOTION.crouchSpeed
       : runSpeed(sprint || padSprint, stamina);
-    crouchRef.current = crouch ? 1 : 0;
+    const sliding =
+      dodgeTimer.current > 0 &&
+      dodgeLen.current > PLAYER_MOTION.dodgeDuration + 1e-6;
+    crouchRef.current = crouch || sliding ? 1 : 0;
     dodgeRef.current = dodgeTimer.current > 0 ? 1 : 0;
     airRef.current = grounded.current ? 0 : 1;
     const jumpForce = PLAYER_MOTION.jumpForce;
@@ -348,26 +381,31 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     const newVelocity = velocity.current;
 
-    // Combat dodge: a short dash in the facing direction.
+    // Combat dodge: short dash along input if moving, else look yaw.
     const dodgeNow = dodge && !prevDodge.current;
     prevDodge.current = dodge;
     if (dodgeNow && dodgeCd.current <= 0 && grounded.current) {
-      dodgeTimer.current =
+      dodgeLen.current =
         sprint || padSprint
           ? PLAYER_MOTION.slideDuration
           : PLAYER_MOTION.dodgeDuration;
+      dodgeTimer.current = dodgeLen.current;
       dodgeCd.current = PLAYER_MOTION.dodgeCooldown;
-      dodgeDir.current.set(
-        -Math.sin(mouseX.current),
-        0,
-        -Math.cos(mouseX.current)
-      );
+      if (inputVector.lengthSq() > 1e-6) {
+        dodgeDir.current.copy(inputVector);
+      } else {
+        dodgeDir.current.set(
+          -Math.sin(mouseX.current),
+          0,
+          -Math.cos(mouseX.current)
+        );
+      }
       gameAudio.play('jump', 0.18);
     }
     dodgeCd.current = Math.max(0, dodgeCd.current - delta);
     if (dodgeTimer.current > 0) {
       dodgeTimer.current = Math.max(0, dodgeTimer.current - delta);
-      const fade = dodgeTimer.current / PLAYER_MOTION.dodgeDuration;
+      const fade = dodgeTimer.current / Math.max(1e-4, dodgeLen.current);
       newVelocity.x = dodgeDir.current.x * PLAYER_MOTION.dodgeSpeed * fade;
       newVelocity.z = dodgeDir.current.z * PLAYER_MOTION.dodgeSpeed * fade;
     } else {

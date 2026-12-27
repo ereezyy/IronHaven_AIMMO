@@ -376,7 +376,7 @@ const CharacterModel: React.FC<CharacterModelProps> = ({
     const aim = deadRef?.current ? 0 : aiming?.current ? 1 : aimStrength(pulse);
 
     if (aim > 0.001) {
-      const kick = recoilKick(pulse) * 0.09;
+      const kick = recoilKick(pulse) * 0.14;
       // Resolve in parent space from shoulder to palm. Local Euler nudges
       // pointed the barrel backwards when layered onto the idle animation.
       for (const { bone, offset } of aimBones) {

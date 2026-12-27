@@ -32,4 +32,5 @@ export function recoilKick(fire: number): number {
   return f * f;
 }
 
-export const FIRE_AIM_DECAY_PER_SEC = 1.55;
+/** Hold hipfire pose longer so the gun doesn't drop like a toy after one shot. */
+export const FIRE_AIM_DECAY_PER_SEC = 1.0;

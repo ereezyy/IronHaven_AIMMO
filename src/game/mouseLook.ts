@@ -54,7 +54,11 @@ export function bindMouseLook(
     if (e.code === 'Escape') release();
   };
   const leave = () => {
-    if (relative === canvas) release();
+    // Pointer-lock keeps aim alive at the window edge; only drop relative
+    // fallback when the cursor actually leaves without a lock.
+    if (relative === canvas && document.pointerLockElement !== canvas) {
+      release();
+    }
   };
   const controller = new AbortController();
   const options = { signal: controller.signal };
