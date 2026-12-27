@@ -2737,6 +2737,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             wanted: gameStore.playerStats.wanted,
             reputation: gameStore.playerStats.reputation,
             kills: gameStore.playerStats.policeKillCount,
+            factionId: gameStore.factionId,
           }}
           money={gameStore.playerStats.money}
           onChoose={handleChoose}
@@ -2972,11 +2973,15 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
             }
             if (was === 'faction_join' && gameStore.factionId !== 'null') {
               const f = getFaction(gameStore.factionId);
+              const enemyHint =
+                f.enemies.length > 0
+                  ? `${getFaction(f.enemies[0]).name} will notice`
+                  : 'no colors left to offend';
               setZoneSplash({
                 title: f.name,
-                sub: 'allegiance locked',
+                sub: `you wear these colors · ${enemyHint}`,
               });
-              pushFeed(`joined ${f.name}`, 'territory');
+              pushFeed(`joined ${f.name} — ${enemyHint}`, 'territory');
             }
           }}
         />

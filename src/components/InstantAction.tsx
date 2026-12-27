@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import Spire from './Spire';
+import { buildingSilhouette } from '../game/buildingSilhouette';
 
 interface InstantActionProps {
   onEnterDistrict: () => void;
@@ -47,24 +48,48 @@ function Skyline() {
 
   return (
     <group>
-      {buildings.map((b, i) => (
-        <group key={i} position={b.pos}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={b.size} />
-            <meshStandardMaterial
-              color="#15171a"
-              roughness={0.85}
-              metalness={0.2}
-            />
-          </mesh>
-          {b.neon && (
-            <mesh position={[0, b.size[1] * 0.15, b.size[2] / 2 + 0.05]}>
-              <planeGeometry args={[b.size[0] * 0.55, 0.55]} />
-              <meshBasicMaterial color={b.neonColor} toneMapped={false} />
-            </mesh>
-          )}
-        </group>
-      ))}
+      {buildings.map((b, i) => {
+        const pieces = buildingSilhouette(b.size, `ia_${i}`);
+        return (
+          <group key={i} position={b.pos}>
+            {pieces.map((p, j) => {
+              if (p.role === 'window') {
+                return (
+                  <mesh key={j} position={p.position}>
+                    <boxGeometry args={p.size} />
+                    <meshStandardMaterial
+                      color="#050810"
+                      emissive="#1a4060"
+                      emissiveIntensity={0.65}
+                      toneMapped={false}
+                    />
+                  </mesh>
+                );
+              }
+              return (
+                <mesh key={j} position={p.position} castShadow receiveShadow>
+                  <boxGeometry args={p.size} />
+                  <meshStandardMaterial
+                    color={
+                      p.role === 'cap' || p.role === 'ledge'
+                        ? '#1c1e22'
+                        : '#15171a'
+                    }
+                    roughness={0.85}
+                    metalness={0.2}
+                  />
+                </mesh>
+              );
+            })}
+            {b.neon && (
+              <mesh position={[0, b.size[1] * 0.15, b.size[2] / 2 + 0.05]}>
+                <planeGeometry args={[b.size[0] * 0.55, 0.55]} />
+                <meshBasicMaterial color={b.neonColor} toneMapped={false} />
+              </mesh>
+            )}
+          </group>
+        );
+      })}
     </group>
   );
 }

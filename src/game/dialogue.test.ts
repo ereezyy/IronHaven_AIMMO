@@ -69,6 +69,16 @@ describe('dialogue branching', () => {
     );
   });
 
+  it('faction colors change gangster and police lines', () => {
+    expect(
+      npcDialogue(npcOf('gangster'), player({ factionId: 'neon_syndicate' }))
+        .line
+    ).toContain('Family');
+    expect(
+      npcDialogue(npcOf('police'), player({ factionId: 'chrome_guard' })).line
+    ).toContain('Badge');
+  });
+
   it('civilian line shifts with wanted and reputation', () => {
     expect(npcDialogue(npcOf('civilian'), player()).line).toContain(
       'Rough part'

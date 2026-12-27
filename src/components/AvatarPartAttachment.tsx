@@ -36,9 +36,23 @@ const AvatarPartAttachment: React.FC<AvatarPartAttachmentProps> = ({
         const mesh = obj as THREE.Mesh;
         mesh.castShadow = true;
         // Clone materials so per-player tint/flash edits can't leak in.
-        mesh.material = Array.isArray(mesh.material)
+        const mats = Array.isArray(mesh.material)
           ? mesh.material.map((m) => m.clone())
-          : mesh.material.clone();
+          : [mesh.material.clone()];
+        if (def.slot === 'weapon') {
+          for (const m of mats) {
+            const std = m as THREE.MeshStandardMaterial;
+            if (!std || !('metalness' in std)) continue;
+            std.metalness = Math.max(std.metalness ?? 0, 0.72);
+            std.roughness = Math.min(std.roughness ?? 1, 0.35);
+            if ('emissive' in std) {
+              std.emissive = new THREE.Color('#3ad6ff');
+              std.emissiveIntensity = 0.18;
+            }
+            std.needsUpdate = true;
+          }
+        }
+        mesh.material = Array.isArray(mesh.material) ? mats : mats[0];
       }
     });
     g.add(part);

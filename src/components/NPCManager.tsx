@@ -241,12 +241,14 @@ const NPCManager: React.FC<NPCManagerProps> = ({
   useFrame((_, delta) => {
     const p = playerPosRef.current;
     const ps = useGameStore.getState().playerStats;
+    const st = useGameStore.getState();
     const snap = {
       x: p.x,
       z: p.z,
       wanted: ps.wanted,
       reputation: ps.reputation,
       kills: ps.policeKillCount,
+      factionId: st.factionId,
     };
     const dt = Math.min(delta, 0.05);
     const events: NpcEvent[] = [];

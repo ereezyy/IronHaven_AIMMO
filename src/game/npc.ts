@@ -41,6 +41,8 @@ export interface PlayerSnapshot {
   wanted: number;
   reputation: number;
   kills: number;
+  /** Active colors — changes who hunts / who talks soft. */
+  factionId?: import('./factions').FactionId;
 }
 
 export interface NpcEvent {
@@ -293,9 +295,21 @@ function decideMood(
     // Heat escalation: each wanted star pulls cops from farther away and
     // they commit harder once the player is already a problem.
     const heat = Math.max(0, Math.min(5, p.wanted));
-    const rangeMul = 1.2 + heat * 0.55;
+    const fid = p.factionId ?? 'null';
+    // Chrome Guard colors buy calm at low heat; Syndicate/Rats get scanned harder.
+    const allyGuard = fid === 'chrome_guard';
+    const enemyOfGuard = fid === 'neon_syndicate' || fid === 'dock_rats';
+    const rangeMul = 1.2 + heat * 0.55 + (enemyOfGuard ? 0.35 : 0);
     const rangeSq = AGGRO_RANGE * AGGRO_RANGE * rangeMul * rangeMul;
-    const shouldHunt = heat > 0 || p.kills > 2;
+    let shouldHunt = heat > 0 || p.kills > 2;
+    if (allyGuard && heat < 2 && p.kills <= 2) shouldHunt = false;
+    if (
+      enemyOfGuard &&
+      heat === 0 &&
+      distSq < AGGRO_RANGE * AGGRO_RANGE * 0.85
+    ) {
+      shouldHunt = true; // wrong colors — Guard notices even before stars
+    }
     npc.mood =
       shouldHunt &&
       distSq < rangeSq &&
@@ -311,12 +325,17 @@ function decideMood(
   } else if (t === 'gangster' || t === 'hitman' || t === 'boss') {
     // High heat makes crews twitchy too — they don't want your mess on them.
     const heatAggro = p.wanted >= 3 && distSq < AGGRO_RANGE * AGGRO_RANGE * 0.6;
-    npc.mood =
+    const fid = p.factionId ?? 'null';
+    const allyStreet = fid === 'neon_syndicate' || fid === 'dock_rats';
+    const enemyStreet = fid === 'chrome_guard';
+    let hostile =
       ((p.reputation < 20 && distSq < AGGRO_RANGE * AGGRO_RANGE) ||
-        heatAggro) &&
-      !lineOfSightBlocked(npc.x, npc.z, p.x, p.z)
-        ? 'hostile'
-        : 'calm';
+        heatAggro ||
+        (enemyStreet && distSq < AGGRO_RANGE * AGGRO_RANGE * 0.9)) &&
+      !lineOfSightBlocked(npc.x, npc.z, p.x, p.z);
+    // Syndicate / Rats colors: crews stay calm unless heat is high.
+    if (allyStreet && p.wanted < 3 && p.reputation >= 10) hostile = false;
+    npc.mood = hostile ? 'hostile' : 'calm';
   } else {
     npc.mood = 'calm';
   }

@@ -7,6 +7,7 @@ import {
   CITY_TREES,
   CITY_STREET_LIGHTS,
 } from '../game/cityLayout';
+import { buildingSilhouette } from '../game/buildingSilhouette';
 import CityProps from './CityProps';
 import RobotProps from './RobotProps';
 
@@ -148,63 +149,65 @@ const MMOWorld: React.FC<{ light?: boolean }> = ({ light = false }) => {
         {(skins) =>
           buildings.map((building) => {
             const skin = skins[building.skin];
+            const pieces = buildingSilhouette(building.size, building.id);
             return (
               <group key={building.id} position={building.position}>
-                <mesh castShadow receiveShadow>
-                  <boxGeometry args={building.size} />
-                  <meshStandardMaterial
-                    map={skin.map}
-                    normalMap={skin.normalMap}
-                    roughnessMap={skin.roughnessMap}
-                    color={building.color}
-                    metalness={metalnessFor(building.skin)}
-                    roughness={1}
-                  />
-                </mesh>
-
-                {building.hasWindows && (
-                  <>
-                    <mesh position={[0, 0, building.size[2] / 2 + 0.02]}>
-                      <boxGeometry
-                        args={[
-                          building.size[0] * 0.75,
-                          building.size[1] * 0.75,
-                          0.08,
-                        ]}
-                      />
+                {pieces.map((p, i) => {
+                  if (p.role === 'window') {
+                    if (!building.hasWindows) return null;
+                    return (
+                      <mesh key={i} position={p.position}>
+                        <boxGeometry args={p.size} />
+                        <meshStandardMaterial
+                          color="#050810"
+                          emissive="#1a4060"
+                          emissiveIntensity={0.7}
+                          metalness={0.9}
+                          roughness={0.2}
+                          transparent
+                          opacity={0.88}
+                          toneMapped={false}
+                        />
+                      </mesh>
+                    );
+                  }
+                  if (p.role === 'antenna') {
+                    return (
+                      <mesh key={i} position={p.position} castShadow>
+                        <boxGeometry args={p.size} />
+                        <meshStandardMaterial
+                          color="#2a2e34"
+                          emissive={building.neonColor}
+                          emissiveIntensity={0.45}
+                          metalness={0.85}
+                          roughness={0.3}
+                        />
+                      </mesh>
+                    );
+                  }
+                  return (
+                    <mesh
+                      key={i}
+                      position={p.position}
+                      castShadow
+                      receiveShadow
+                    >
+                      <boxGeometry args={p.size} />
                       <meshStandardMaterial
-                        color="#050810"
-                        emissive="#1a4060"
-                        emissiveIntensity={0.55}
-                        metalness={0.9}
-                        roughness={0.2}
-                        transparent
-                        opacity={0.85}
-                        toneMapped={false}
+                        map={skin.map}
+                        normalMap={skin.normalMap}
+                        roughnessMap={skin.roughnessMap}
+                        color={
+                          p.role === 'cap' || p.role === 'ledge'
+                            ? '#1a1c20'
+                            : building.color
+                        }
+                        metalness={metalnessFor(building.skin)}
+                        roughness={1}
                       />
                     </mesh>
-
-                    <mesh position={[0, 0, -building.size[2] / 2 - 0.02]}>
-                      <boxGeometry
-                        args={[
-                          building.size[0] * 0.75,
-                          building.size[1] * 0.75,
-                          0.08,
-                        ]}
-                      />
-                      <meshStandardMaterial
-                        color="#050810"
-                        emissive="#1a4060"
-                        emissiveIntensity={0.4}
-                        metalness={0.9}
-                        roughness={0.2}
-                        transparent
-                        opacity={0.8}
-                        toneMapped={false}
-                      />
-                    </mesh>
-                  </>
-                )}
+                  );
+                })}
 
                 {building.hasNeon && (
                   <mesh
@@ -214,9 +217,7 @@ const MMOWorld: React.FC<{ light?: boolean }> = ({ light = false }) => {
                       building.size[2] / 2 + 0.1,
                     ]}
                   >
-                    <boxGeometry args={[building.size[0] * 0.6, 0.5, 0.1]} />
-                    {/* toneMapped=false keeps the sign above the bloom threshold so
-                        it reads as a self-lit source, not a flatly coloured box. */}
+                    <boxGeometry args={[building.size[0] * 0.55, 0.5, 0.1]} />
                     <meshStandardMaterial
                       color="#050506"
                       emissive={building.neonColor}
