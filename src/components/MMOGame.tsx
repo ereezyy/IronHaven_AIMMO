@@ -727,13 +727,16 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
     };
   }, [scoreOn, muted]);
   const [aiReady, setAiReady] = useState(() => llmClient.isConfigured());
-  // EBAIF bridge client (optional); the game works offline when EBAIF is down.
-  const [ebaifClient] = useState(() => {
-    const url = import.meta.env.VITE_EBAIF_URL || 'ws://127.0.0.1:8765/ws';
+  // EBAIF bridge client — strictly opt-in: only connect when VITE_EBAIF_URL is configured.
+  // Without it (the current production default) there is no localhost WebSocket attempt.
+  const [ebaifClient] = useState<EbaifClient | null>(() => {
+    const url = import.meta.env.VITE_EBAIF_URL;
+    if (!url) return null;
     const token = import.meta.env.VITE_EBAIF_TOKEN || 'secret-token';
     return new EbaifClient({ url, token });
   });
   useEffect(() => {
+    if (!ebaifClient) return;
     ebaifClient.connect();
     return () => ebaifClient.disconnect();
   }, [ebaifClient]);
@@ -2350,7 +2353,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               attackApi={attackApi}
               explosionApi={explosionApi}
               blipsRef={npcBlipsRef}
-              bridge={ebaifClient}
+              bridge={ebaifClient ?? undefined}
               rosterRef={npcRosterRef}
             />
 
