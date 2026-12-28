@@ -53,4 +53,3 @@ Remaining: jump/roll/slide animation clips (asset-blocked), wider onboarding, li
 ## Live production (2026-12-27)
 
 - **https://ironhaven.cc** (alias https://ironhaven-aimmo.vercel.app) — first deployed manually from clean `codex/verified-playable` @ `658efd8` (entry `assets/index-BbDnw0CR.js`). After pushing `main` `30832cd` (verified line + bridge WIP + QA docs), Vercel's Git integration auto-deployed both `iron-haven-aimmo` and `ironhaven-aimmo` to production: `ironhaven.cc` now returns 200 with entry `assets/index-Dta_dGHS.js`; `/api/stripe-pass-status?playerId=test` → 200 `{active:false,expiresAt:0}`. To get back the clean verified-only build, roll back in Vercel to the `index-BbDnw0CR.js` deployment. The original preview deployment is Vercel-Auth protected.
-
