@@ -1,7 +1,11 @@
 // WebSocket client for the EBAIF learning service (Phase 3/6).
 
 import { computeModulation } from './ebaifBridge';
-import type { BehaviorPolicy, EncounterTelemetry, NpcModulation } from './ebaifTypes';
+import type {
+  BehaviorPolicy,
+  EncounterTelemetry,
+  NpcModulation,
+} from './ebaifTypes';
 
 export class EbaifClient {
   private ws: WebSocket | null = null;
@@ -20,7 +24,8 @@ export class EbaifClient {
     if (typeof WebSocket === 'undefined') return;
     if (
       this.ws &&
-      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+      (this.ws.readyState === WebSocket.OPEN ||
+        this.ws.readyState === WebSocket.CONNECTING)
     ) {
       return;
     }
@@ -47,7 +52,7 @@ export class EbaifClient {
         this.policy = msg.policy ?? null;
         console.log(
           '[ebaif] policy_update:',
-          this.policy ? `v${this.policy.policy_version}` : 'null',
+          this.policy ? `v${this.policy.policy_version}` : 'null'
         );
         this.onPolicy?.(this.policy);
       }
@@ -79,7 +84,11 @@ export class EbaifClient {
   }
 
   private flush(): void {
-    while (this.queue.length > 0 && this.ws && this.ws.readyState === WebSocket.OPEN) {
+    while (
+      this.queue.length > 0 &&
+      this.ws &&
+      this.ws.readyState === WebSocket.OPEN
+    ) {
       const t = this.queue.shift();
       if (t) this.ws.send(JSON.stringify({ type: 'telemetry', ...t }));
     }

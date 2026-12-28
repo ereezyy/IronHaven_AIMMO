@@ -1,44 +1,44 @@
 {
- "seconds": 70,
- "headless": false,
- "console_errors": [
-  "WebSocket connection to 'ws://127.0.0.1:8765/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED"
- ],
- "page_errors": [],
- "frames": 0,
- "fired": 66,
- "snapshot_start": {
-  "zone": {
-   "id": "safe_spawn",
-   "label": "Spawn Sanctum",
-   "kind": "safe"
+  "seconds": 70,
+  "headless": false,
+  "console_errors": [
+    "WebSocket connection to 'ws://127.0.0.1:8765/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED"
+  ],
+  "page_errors": [],
+  "frames": 0,
+  "fired": 66,
+  "snapshot_start": {
+    "zone": {
+      "id": "safe_spawn",
+      "label": "Spawn Sanctum",
+      "kind": "safe"
+    },
+    "health": 100,
+    "money": 1075,
+    "kills": 0
   },
-  "health": 100,
-  "money": 1075,
-  "kills": 0
- },
- "raf_fps_3s": 52.6,
- "snapshot_end": {
-  "zone": {
-   "id": "open",
-   "label": "Open Streets",
-   "kind": "pve"
+  "raf_fps_3s": 52.6,
+  "snapshot_end": {
+    "zone": {
+      "id": "open",
+      "label": "Open Streets",
+      "kind": "pve"
+    },
+    "health": 100,
+    "money": 591,
+    "kills": 2,
+    "player": {
+      "x": 15.060567855834961,
+      "y": 1.0097015930005,
+      "z": 16.445117910710817,
+      "yaw": -0.0,
+      "pitch": -0.10910522393975945
+    }
   },
-  "health": 100,
-  "money": 591,
-  "kills": 2,
-  "player": {
-   "x": 15.060567855834961,
-   "y": 1.0097015930005,
-   "z": 16.445117910710817,
-   "yaw": -0.0,
-   "pitch": -0.10910522393975945
-  }
- },
- "elapsed_s": 72.3,
- "cycles": 29,
- "webm": "gameplay-after-2026-12-27.webm",
- "webm_bytes": 25072143,
- "mp4": "gameplay-after-2026-12-27.mp4",
- "mp4_bytes": 13822895
+  "elapsed_s": 72.3,
+  "cycles": 29,
+  "webm": "gameplay-after-2026-12-27.webm",
+  "webm_bytes": 25072143,
+  "mp4": "gameplay-after-2026-12-27.mp4",
+  "mp4_bytes": 13822895
 }

@@ -31,10 +31,10 @@ EBAIF bridge WIP).
 
 ## Before / after gameplay recordings
 
-| Clip | What it is | Details |
-| --- | --- | --- |
+| Clip                                                                                 | What it is                                                 | Details                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`gameplay-before-old-main-2026-12-27.mp4`](gameplay-before-old-main-2026-12-27.mp4) | Old main `b8bd0cf` (before the verified-playable fee line) | 1280×720 H.264, ~63 s gameplay, headed Chromium, 60.1 fps (3 s sample), 0 console errors. Captured from a temporary worktree on 2026-12-27; see `gameplay-recording-before.json` and `before-*.png`. |
-| [`gameplay-after-2026-12-27.mp4`](gameplay-after-2026-12-27.mp4) | Reconciled line `ee200e1` | 1280×720 H.264, 93.8 s, headed Chromium, 52.6 fps (3 s sample), 66 shots, 2 kills, 0 page errors. See `gameplay-recording.json` and `clip-*.png`. |
+| [`gameplay-after-2026-12-27.mp4`](gameplay-after-2026-12-27.mp4)                     | Reconciled line `ee200e1`                                  | 1280×720 H.264, 93.8 s, headed Chromium, 52.6 fps (3 s sample), 66 shots, 2 kills, 0 page errors. See `gameplay-recording.json` and `clip-*.png`.                                                    |
 
 Recordings were made with Playwright `record_video_dir`; frames are screen captures of a headed
 Chromium. The original "before" recording never existed, so the before clip was re-created

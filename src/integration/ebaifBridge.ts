@@ -49,7 +49,7 @@ export interface PlayerSnapshot {
 
 export function buildEncounterTelemetry(
   npc: TelemetryNpc,
-  player: PlayerSnapshot,
+  player: PlayerSnapshot
 ): EncounterTelemetry {
   const dx = (player.x ?? 0) - (npc.x ?? 0);
   const dz = (player.z ?? 0) - (npc.z ?? 0);
@@ -90,7 +90,9 @@ export function buildEncounterTelemetry(
   };
 }
 
-export function computeModulation(policy: BehaviorPolicy | null): NpcModulation {
+export function computeModulation(
+  policy: BehaviorPolicy | null
+): NpcModulation {
   if (!policy) return { speedMultiplier: 1, aggroMultiplier: 1 };
   const p = policy.behavior_parameters ?? {};
   const aggression = clamp01(p.aggression_level ?? 0.5);

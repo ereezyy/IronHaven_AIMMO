@@ -1,13 +1,13 @@
 {
- "server": "http://127.0.0.1:5174/",
- "commit": "b8bd0cf",
- "seconds": 60,
- "errors": [],
- "page_errors": [],
- "hud_ready": true,
- "body_snip": "GRID WRAITH | Circuit Phantom | Nyx \u00b7 lv 9 | Saltline \u00b7 lv 2 | Crowbit \u00b7 lv 13 | 12 / 12 | RUNNER | UNAFFILIATED | SPAWN SANCTUM | PVP OFF | SCRIPTED | GFX BALANCED | OFFLINE \u00b7 GHOSTS | LEVEL 1 | HEALTH | 100/100 | STAMINA | 100/100 | ARMED | Cyber Pistol26 dmg | EXPERIENCE | 0/100 | STREET | CASH | $1075 | REP | 0 | KILLS | 0 | WANTED | \u2014 | \u266a AUDIO ON | DISTRIC",
- "raf_fps_3s": 60.1,
- "elapsed_s": 62.6,
- "cycles": 17,
- "mp4_bytes": 10265381
+  "server": "http://127.0.0.1:5174/",
+  "commit": "b8bd0cf",
+  "seconds": 60,
+  "errors": [],
+  "page_errors": [],
+  "hud_ready": true,
+  "body_snip": "GRID WRAITH | Circuit Phantom | Nyx \u00b7 lv 9 | Saltline \u00b7 lv 2 | Crowbit \u00b7 lv 13 | 12 / 12 | RUNNER | UNAFFILIATED | SPAWN SANCTUM | PVP OFF | SCRIPTED | GFX BALANCED | OFFLINE \u00b7 GHOSTS | LEVEL 1 | HEALTH | 100/100 | STAMINA | 100/100 | ARMED | Cyber Pistol26 dmg | EXPERIENCE | 0/100 | STREET | CASH | $1075 | REP | 0 | KILLS | 0 | WANTED | \u2014 | \u266a AUDIO ON | DISTRIC",
+  "raf_fps_3s": 60.1,
+  "elapsed_s": 62.6,
+  "cycles": 17,
+  "mp4_bytes": 10265381
 }

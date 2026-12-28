@@ -10,34 +10,34 @@
 
 ## Re-verified after reconciliation (2026-12-27)
 
-| Check | Result |
-| --- | --- |
-| `npm test` (vitest run) | **345 passed / 345**, 47 test files, 16.9 s |
-| `npx tsc --noEmit` | **clean** (exit 0) |
-| `npm run build` | **succeeds** in 6.32 s (only the >900 kB chunk warning) |
-| 30-minute soak | **1,800.6 s · 0 page errors · 0 crashes · 0 context lost** (see below) |
-| Before/after clips | recorded; see `qa/soak-2026-12-27/README.md` |
+| Check                   | Result                                                                 |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `npm test` (vitest run) | **345 passed / 345**, 47 test files, 16.9 s                            |
+| `npx tsc --noEmit`      | **clean** (exit 0)                                                     |
+| `npm run build`         | **succeeds** in 6.32 s (only the >900 kB chunk warning)                |
+| 30-minute soak          | **1,800.6 s · 0 page errors · 0 crashes · 0 context lost** (see below) |
+| Before/after clips      | recorded; see `qa/soak-2026-12-27/README.md`                           |
 
 ## QA acceptance checklist
 
-| # | Item | Status | Evidence |
-|---|---|---|---|
-| 1 | Game launches without runtime errors | ✅ | Browser: landing→district; no page errors |
-| 2 | Player spawns with visible weapons | ✅ | HUD "Cyber Pistol" / 4-slot loadout |
-| 3 | Sprint works consistently | ✅ | Hold Shift = run (10 m/s), release = walk; stamina drains |
-| 4 | Jumping and collisions work | ✅ | Jump buffering + coyote time; Rapier capsule vs buildings |
-| 5 | Shooting follows the crosshair | ✅ | `ballistics.ts` raycast |
-| 6 | Walls block gunfire | ✅ | `clearance()` occlusion |
-| 7 | Reloading and weapon switching work | ✅ | `Magazines` + `1–4` slots; soak exercised 161 reloads + 80 switches |
-| 8 | NPCs navigate around buildings | ✅ | `buildingBlocked` avoidance |
-| 9 | Combat is responsive | ✅ | Headshot (2×, gold reticle) + hit feedback |
-| 10 | Camera movement feels immediate | ✅ | Shoulder + collision + sprint FOV + sensitivity |
-| 11 | Death and respawning work | ✅ | Soak: 21 deaths, 21 respawns, continued to end |
-| 12 | Progress survives restarting | ✅ | Progress snapshot + build persistence |
-| 13 | Performance targets measured | ✅ | 60.1 fps on old main / 52.6 fps on reconciled line — headed Chromium, 3 s samples; SwiftShader soak 4.86 fps is software only |
-| 14 | 30-min session without crashes | ✅ | **1,800.6 s, 0 page errors, 0 crashes, 0 context lost**; 21 deaths/respawns; 1,452 shots; 6 zones. Caveat: one non-fatal React "Maximum update depth exceeded" warning early in the run; not reproduced in 95 s reruns (merged & pristine). |
-| 15 | Existing systems remain functional | ✅ | 345/345 tests, tsc clean, build OK (2026-12-27) |
-| 16 | Before/after gameplay recordings | ✅ | `qa/soak-2026-12-27/gameplay-before-old-main-2026-12-27.mp4`, `gameplay-after-2026-12-27.mp4` (old main clip recreated from b8bd0cf) |
+| #   | Item                                 | Status | Evidence                                                                                                                                                                                                                                    |
+| --- | ------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Game launches without runtime errors | ✅     | Browser: landing→district; no page errors                                                                                                                                                                                                   |
+| 2   | Player spawns with visible weapons   | ✅     | HUD "Cyber Pistol" / 4-slot loadout                                                                                                                                                                                                         |
+| 3   | Sprint works consistently            | ✅     | Hold Shift = run (10 m/s), release = walk; stamina drains                                                                                                                                                                                   |
+| 4   | Jumping and collisions work          | ✅     | Jump buffering + coyote time; Rapier capsule vs buildings                                                                                                                                                                                   |
+| 5   | Shooting follows the crosshair       | ✅     | `ballistics.ts` raycast                                                                                                                                                                                                                     |
+| 6   | Walls block gunfire                  | ✅     | `clearance()` occlusion                                                                                                                                                                                                                     |
+| 7   | Reloading and weapon switching work  | ✅     | `Magazines` + `1–4` slots; soak exercised 161 reloads + 80 switches                                                                                                                                                                         |
+| 8   | NPCs navigate around buildings       | ✅     | `buildingBlocked` avoidance                                                                                                                                                                                                                 |
+| 9   | Combat is responsive                 | ✅     | Headshot (2×, gold reticle) + hit feedback                                                                                                                                                                                                  |
+| 10  | Camera movement feels immediate      | ✅     | Shoulder + collision + sprint FOV + sensitivity                                                                                                                                                                                             |
+| 11  | Death and respawning work            | ✅     | Soak: 21 deaths, 21 respawns, continued to end                                                                                                                                                                                              |
+| 12  | Progress survives restarting         | ✅     | Progress snapshot + build persistence                                                                                                                                                                                                       |
+| 13  | Performance targets measured         | ✅     | 60.1 fps on old main / 52.6 fps on reconciled line — headed Chromium, 3 s samples; SwiftShader soak 4.86 fps is software only                                                                                                               |
+| 14  | 30-min session without crashes       | ✅     | **1,800.6 s, 0 page errors, 0 crashes, 0 context lost**; 21 deaths/respawns; 1,452 shots; 6 zones. Caveat: one non-fatal React "Maximum update depth exceeded" warning early in the run; not reproduced in 95 s reruns (merged & pristine). |
+| 15  | Existing systems remain functional   | ✅     | 345/345 tests, tsc clean, build OK (2026-12-27)                                                                                                                                                                                             |
+| 16  | Before/after gameplay recordings     | ✅     | `qa/soak-2026-12-27/gameplay-before-old-main-2026-12-27.mp4`, `gameplay-after-2026-12-27.mp4` (old main clip recreated from b8bd0cf)                                                                                                        |
 
 Soak details: headless Chromium `--use-gl=swiftshader`, 1280×800, Vite dev build, 22:54:49→23:25:09 CT.
 Full data: `qa/soak-2026-12-27/full.json`; summary and caveats: `qa/soak-2026-12-27/README.md`.

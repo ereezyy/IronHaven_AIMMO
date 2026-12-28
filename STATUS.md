@@ -22,12 +22,12 @@ Remaining: jump/roll/slide animation clips (asset-blocked), wider onboarding, li
 
 ## Verified after the merge
 
-| Check | Result |
-| --- | --- |
-| `npm test` (vitest run) | **345 passed / 345**, 47 test files, 16.9 s |
-| `npx tsc --noEmit` | clean (exit 0) |
-| `npm run build` | succeeds in 6.32 s (Vite chunk-size warning only) |
-| Working tree | clean after commit |
+| Check                   | Result                                            |
+| ----------------------- | ------------------------------------------------- |
+| `npm test` (vitest run) | **345 passed / 345**, 47 test files, 16.9 s       |
+| `npx tsc --noEmit`      | clean (exit 0)                                    |
+| `npm run build`         | succeeds in 6.32 s (Vite chunk-size warning only) |
+| Working tree            | clean after commit                                |
 
 ## QA closeout delivered
 
