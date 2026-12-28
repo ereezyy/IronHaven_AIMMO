@@ -20,6 +20,8 @@ import {
   TALK_RANGE,
 } from '../game/npc';
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
+import { EbaifClient } from '../integration/ebaifClient';
+import { buildEncounterTelemetry } from '../integration/ebaifBridge';
 
 export type AttackFn = import('../game/ballistics').Attack;
 export type ExplosionFn = (
@@ -45,6 +47,8 @@ interface NPCManagerProps {
   explosionApi: React.MutableRefObject<ExplosionFn | null>;
   /** Live minimap blips — written every frame, no React re-renders. */
   blipsRef?: React.MutableRefObject<NpcBlip[]>;
+  /** Optional EBAIF learning-service bridge. */
+  bridge?: EbaifClient;
 }
 
 const NPCManager: React.FC<NPCManagerProps> = ({
@@ -55,6 +59,7 @@ const NPCManager: React.FC<NPCManagerProps> = ({
   attackApi,
   explosionApi,
   blipsRef,
+  bridge,
 }) => {
   const npcs = useMemo(() => createNpcs(count, seed), [count, seed]);
   const groups = useRef<(THREE.Group | null)[]>([]);
@@ -65,6 +70,7 @@ const NPCManager: React.FC<NPCManagerProps> = ({
   // Per-NPC animation speed feeds (plain refs, no re-renders).
   const speedRefs = useMemo(() => npcs.map(() => ({ current: 0 })), [npcs]);
   const prevPos = useMemo(() => npcs.map((n) => ({ x: n.x, z: n.z })), [npcs]);
+  const lastTelemetryAt = useRef(0);
 
   // Ink-splatter burst pool — a single Points cloud mutated in-place per frame.
   const PARTICLE_COUNT = 300;
@@ -221,9 +227,13 @@ const NPCManager: React.FC<NPCManagerProps> = ({
     const events: NpcEvent[] = [];
     let nearest: Npc | null = null;
     let nearestSq = TALK_RANGE * TALK_RANGE;
+    let nearestAny: Npc | null = null;
+    let nearestAnySq = Infinity;
+    const mod = bridge?.currentModulation;
 
     for (let i = 0; i < npcs.length; i++) {
       const npc = npcs[i];
+      npc.modulation = mod;
       tickNpc(npc, snap, dt, events, npcs);
 
       const g = groups.current[i];
@@ -258,6 +268,10 @@ const NPCManager: React.FC<NPCManagerProps> = ({
         const dx = npc.x - p.x;
         const dz = npc.z - p.z;
         const d = dx * dx + dz * dz;
+        if (d < nearestAnySq) {
+          nearestAnySq = d;
+          nearestAny = npc;
+        }
         if (d < nearestSq) {
           nearestSq = d;
           nearest = npc;
@@ -266,6 +280,15 @@ const NPCManager: React.FC<NPCManagerProps> = ({
     }
 
     applyEvents(events);
+
+    // Throttled encounter telemetry to the EBAIF learning service.
+    if (bridge && nearestAny) {
+      const now = performance.now();
+      if (now - lastTelemetryAt.current > 2000) {
+        lastTelemetryAt.current = now;
+        bridge.sendTelemetry(buildEncounterTelemetry(nearestAny, snap));
+      }
+    }
 
     // Feed the HUD minimap without scheduling React renders.
     if (blipsRef) {

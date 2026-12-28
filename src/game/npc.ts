@@ -3,6 +3,7 @@
 
 import { isSafeZoneAt, isSpawnProtected } from './zones';
 import { buildingBlocked, lineOfSightBlocked } from './physicsColliders';
+import type { NpcModulation } from '../integration/ebaifTypes';
 
 export type NpcType =
   | 'civilian'
@@ -33,6 +34,7 @@ export interface Npc {
   hitFlash: number;
   wanderCd: number;
   factionTargetId: string | null;
+  modulation?: NpcModulation;
 }
 
 export interface PlayerSnapshot {
@@ -161,6 +163,7 @@ export function tickNpc(
   if (npc.mood === 'dead') return;
   if (npc.hitFlash > 0) npc.hitFlash = Math.max(0, npc.hitFlash - delta * 3);
   if (npc.attackCd > 0) npc.attackCd -= delta;
+  const speedMul = npc.modulation?.speedMultiplier ?? 1;
 
   const dx = p.x - npc.x;
   const dz = p.z - npc.z;
@@ -175,7 +178,7 @@ export function tickNpc(
       npc.mood = 'hostile';
       npc.targetX = target.x;
       npc.targetZ = target.z;
-      moveToward(npc, delta, npc.speed);
+      moveToward(npc, delta, npc.speed * speedMul);
       const fdx = target.x - npc.x;
       const fdz = target.z - npc.z;
       if (
@@ -196,11 +199,11 @@ export function tickNpc(
   if (npc.mood === 'fleeing') {
     npc.targetX = npc.x - dx * 3;
     npc.targetZ = npc.z - dz * 3;
-    moveToward(npc, delta, npc.speed * 1.3);
+    moveToward(npc, delta, npc.speed * 1.3 * speedMul);
   } else if (npc.mood === 'hostile') {
     npc.targetX = p.x;
     npc.targetZ = p.z;
-    moveToward(npc, delta, npc.speed);
+    moveToward(npc, delta, npc.speed * speedMul);
     if (distSq < MELEE_RANGE * MELEE_RANGE && npc.attackCd <= 0) {
       npc.attackCd = npc.type === 'police' && p.wanted >= 3 ? 0.85 : 1.1;
       // Police hit harder when the city wants you dead.
@@ -217,7 +220,7 @@ export function tickNpc(
       npc.targetX = npc.homeX + (Math.random() - 0.5) * 18;
       npc.targetZ = npc.homeZ + (Math.random() - 0.5) * 18;
     }
-    moveToward(npc, delta, npc.speed * 0.5);
+    moveToward(npc, delta, npc.speed * 0.5 * speedMul);
   }
 
   clampToWorld(npc);

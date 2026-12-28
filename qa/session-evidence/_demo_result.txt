@@ -1,0 +1,80 @@
+canvas_count=2
+hud_ready=True
+url=http://localhost:5173/
+BRIDGE_CONNECTED=True
+POLICY_UPDATE_SEEN=True
+=== BODY (first 400) ===
+GRID WRAITH
+Circuit Phantom
+Vexwire · lv 13
+Saltline · lv 2
+Crowbit · lv 13
+12 / 12
+RUNNER
+UNAFFILIATED
+SPAWN SANCTUM
+PVP OFF
+SCRIPTED
+GFX PERFORMANCE
+OFFLINE · GHOSTS
+LEVEL 1
+HEALTH
+100/100
+STAMINA
+100/100
+ARMED
+Cyber Pistol26 dmg
+EXPERIENCE
+0/100
+STREET
+CASH
+$1075
+REP
+0
+KILLS
+0
+WANTED
+—
+♪ AUDIO ON
+DISTRICT MAP
+OBJECTIVE
+—
+Talk to someone on the street (E)
+COACH · STREET SENSE
+CLAIM THE CAMERA
+1/
+=== CONSOLE ===
+debug: [vite] connecting...
+debug: [vite] connected.
+info: %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold
+warning: [ironhaven] VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY not set — running in offline mode (localStorage persistence, no multiplayer).
+debug: [vite] connecting...
+debug: [vite] connected.
+info: %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold
+warning: [ironhaven] VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY not set — running in offline mode (localStorage persistence, no multiplayer).
+warning: [.WebGL-0x58e400629c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning: [.WebGL-0x58e400629c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning: [.WebGL-0x58e400629c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning: [.WebGL-0x58e400629c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+log: AI Token Status: No token
+log: Hugging Face client initialized successfully
+log: [ebaif] MMOGame effect running
+log: [ebaif] connect() called ws://127.0.0.1:8765/ws
+warning: WebSocket connection to 'ws://127.0.0.1:8765/ws' failed: WebSocket is closed before the connection is established.
+log: [ebaif] MMOGame effect running
+log: [ebaif] connect() called ws://127.0.0.1:8765/ws
+warning: Failed to save player to database, using offline mode: {message: offline}
+warning: [ironhaven] Supabase unreachable — offline mode: offline
+log: [ebaif] onerror
+log: [ebaif] onclose
+log: [ebaif] connected ws://127.0.0.1:8765/ws
+log: THREE.WebGLRenderer: Context Lost.
+log: [ebaif] policy_update: null
+log: [ebaif] policy_update: null
+log: [ebaif] policy_update: null
+log: [ebaif] policy_update: null
+log: [ebaif] policy_update: null
+log: [ebaif] policy_update: null
+log: [ebaif] policy_update: null
+log: [ebaif] policy_update: null
+log: [ebaif] policy_update: null

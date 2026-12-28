@@ -81,6 +81,7 @@ import AmbientVFX from './AmbientVFX';
 import MMOHUD from './MMOHUD';
 import MMOChat from './MMOChat';
 import NPCManager from './NPCManager';
+import { EbaifClient } from '../integration/ebaifClient';
 import DialogueOverlay from './DialogueOverlay';
 import BlackMarket from './BlackMarket';
 import AtmosphereOverlay from './AtmosphereOverlay';
@@ -667,6 +668,16 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [aiReady, setAiReady] = useState(() => llmClient.isConfigured());
+  // EBAIF bridge client (optional); the game works offline when EBAIF is down.
+  const [ebaifClient] = useState(() => {
+    const url = import.meta.env.VITE_EBAIF_URL || 'ws://127.0.0.1:8765/ws';
+    const token = import.meta.env.VITE_EBAIF_TOKEN || 'secret-token';
+    return new EbaifClient({ url, token });
+  });
+  useEffect(() => {
+    ebaifClient.connect();
+    return () => ebaifClient.disconnect();
+  }, [ebaifClient]);
   // Adaptive GPU tier — low-end boots on performance; steps down on context loss.
   const [gfxTier, setGfxTier] = useState<GfxTier>(() => resolveBootGfxTier());
   const gfx = getGfxSettings(gfxTier);
@@ -2109,6 +2120,7 @@ const MMOGame: React.FC<MMOGameProps> = ({ initialCallsign, initialBuild }) => {
               attackApi={attackApi}
               explosionApi={explosionApi}
               blipsRef={npcBlipsRef}
+              bridge={ebaifClient}
             />
 
             <HarvestNodes

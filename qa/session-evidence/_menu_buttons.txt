@@ -1,0 +1,12 @@
+=== BUTTONS ===
+[0] text='Continue as RUNNER\nSAVED LOADOUT · SKIP CREATOR\n→'
+    html=<button class="border border-[#222428] bg-black/55 backdrop-blur-sm w-full text-left px-5 py-4 flex items-center justify-between transition-colors" style="border-color: rgb(34, 36, 40);"><span><span class="block text-[15px] tracking-tight">Continue as RUNNER</span><span class="block mt-1 text-[10px] tracking-[0.28em] uppercase text-neutral-500 font-mono">saved loadout · skip creator</span></span><
+[1] text='Enter District 01\nSPAWN SANCTUM · SAME LIVE SIM\n→'
+    html=<button class="border border-[#222428] bg-black/55 backdrop-blur-sm w-full text-left px-5 py-4 flex items-center justify-between transition-colors" style="border-color: rgb(34, 36, 40); margin-top: 0px;"><span><span class="block text-[15px] tracking-tight">Enter District 01</span><span class="block mt-1 text-[10px] tracking-[0.28em] uppercase text-neutral-500 font-mono">Spawn Sanctum · same live s
+[2] text='New runner\nCHARACTER CREATOR\n→'
+    html=<button class="border border-[#222428] bg-black/55 backdrop-blur-sm w-full text-left px-5 py-4 flex items-center justify-between transition-colors" style="border-color: rgb(34, 36, 40); margin-top: -1px;"><span><span class="block text-[15px] tracking-tight">New runner</span><span class="block mt-1 text-[10px] tracking-[0.28em] uppercase text-neutral-500 font-mono">Character creator</span></span><s
+
+=== clickable divs (onClick via text) ===
+[0] tag=BUTTON text='Continue as RUNNER\nSAVED LOADOUT · SKIP CREATOR\n→'
+[1] tag=BUTTON text='Enter District 01\nSPAWN SANCTUM · SAME LIVE SIM\n→'
+[2] tag=BUTTON text='New runner\nCHARACTER CREATOR\n→'
