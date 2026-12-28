@@ -10,12 +10,12 @@ Remaining: jump/roll/slide animation clips (asset-blocked), wider onboarding, li
 - Fetched `codex/verified-playable` @ `658efd8` from `C:\Users\User\dev\ih-verified` — 16 commits
   on top of old `main` `b8bd0cf` (camera spring, gunfeel, NPC visuals, locomotion, etc.).
 - Local `main` fast-forwarded to `658efd8`, then on 2026-12-28 (after the user's "push all to
-  main") advanced to **`30832cd`** and pushed to `origin/main`. That tip merges commit
+  main") advanced to **`30832cd`** and pushed (later CI/audit/bridge-gate commits bring main to `7c6b920`) to `origin/main`. That tip merges commit
   **`ee200e1`** (verified line + WIP
   bridge on `wip/ebaif-bridge-wiring-2026-12-27`; now same commit as main) bringing in the verified line while
   keeping the WIP EBAIF bridge. Merge conflicts fixed in `MMOGame.tsx` (kept both `bridge` and
   `rosterRef` props) and `NPCManager.tsx` (kept bridge telemetry + new animation states).
-- Pushed. `origin/main` = **`30832cd`**; both local repos are on `main` and clean.
+- Pushed. `origin/main` = **`7c6b920`** (after CI/audit/bridge-gate docs commits); both local repos are on `main` and clean.
 - The old Codex gameplay patch was deliberately **not applied** — it targeted an older snapshot
   and is superseded by `codex/verified-playable`. It is archived at
   `../docs/external/ironhaven-codex-audit-2026-12-18/` for reference.
@@ -53,3 +53,4 @@ Remaining: jump/roll/slide animation clips (asset-blocked), wider onboarding, li
 ## Live production (2026-12-27)
 
 - **https://ironhaven.cc** (alias https://ironhaven-aimmo.vercel.app) — first deployed manually from clean `codex/verified-playable` @ `658efd8` (entry `assets/index-BbDnw0CR.js`). After pushing `main` `30832cd` (verified line + bridge WIP + QA docs), Vercel's Git integration auto-deployed both `iron-haven-aimmo` and `ironhaven-aimmo` to production: `ironhaven.cc` now returns 200 with entry `assets/index-Dta_dGHS.js`; `/api/stripe-pass-status?playerId=test` → 200 `{active:false,expiresAt:0}`. To get back the clean verified-only build, roll back in Vercel to the `index-BbDnw0CR.js` deployment. The original preview deployment is Vercel-Auth protected.
+
