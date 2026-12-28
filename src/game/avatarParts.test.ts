@@ -83,6 +83,13 @@ describe('AVATAR_PART_REGISTRY', () => {
     }
   });
 
+  it('Cyber Pistol blaster-a has a larger grip attach for silhouette', () => {
+    const a = AVATAR_PART_REGISTRY.weapon_blaster_a.attach;
+    expect(a).toBeTruthy();
+    expect(a!.scale).toBeGreaterThan(1.2);
+    expect(a!.bone).toContain('RightHand');
+  });
+
   it('the unrestricted starter loadout survives every archetype', () => {
     const loadout = { weapon: 'weapon_blaster_a', back: 'back_field_crate' };
     for (const a of ARCHETYPES) {

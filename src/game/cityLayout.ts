@@ -155,7 +155,7 @@ const PROP_SCALE: Partial<Record<CityPropKind, number>> = {
   street_lamp_01: 1.0,
 };
 
-export const CITY_STREET_PROPS: CityStreetProp[] = Array.from(
+const OUTER_STREET_PROPS: CityStreetProp[] = Array.from(
   { length: 48 },
   (_, i) => {
     const angle = rand() * Math.PI * 2;
@@ -175,6 +175,85 @@ export const CITY_STREET_PROPS: CityStreetProp[] = Array.from(
     };
   }
 );
+
+/** Fixed clutter on the 12–17 m ring — densifies first look without packing the plaza. */
+const SPAWN_RING_PROPS: CityStreetProp[] = [
+  {
+    id: 'spawn_barrel_0',
+    kind: 'Barrel_01',
+    position: [12.5, 0, 4],
+    rotation: 0.4,
+    scale: 1.15,
+  },
+  {
+    id: 'spawn_barrel_1',
+    kind: 'Barrel_01',
+    position: [-13, 0, -3.5],
+    rotation: 1.1,
+    scale: 1.1,
+  },
+  {
+    id: 'spawn_trash_0',
+    kind: 'metal_trash_can',
+    position: [4, 0, 13.5],
+    rotation: 0.2,
+    scale: 1.05,
+  },
+  {
+    id: 'spawn_barrier_0',
+    kind: 'concrete_road_barrier',
+    position: [-6, 0, 14],
+    rotation: 0.15,
+    scale: 1.1,
+  },
+  {
+    id: 'spawn_crate_0',
+    kind: 'wooden_crate_01',
+    position: [14, 0, -7],
+    rotation: 0.8,
+    scale: 1,
+  },
+  {
+    id: 'spawn_crate_1',
+    kind: 'plastic_crate_01',
+    position: [-14.5, 0, 6],
+    rotation: 2.1,
+    scale: 1,
+  },
+  {
+    id: 'spawn_hydrant_0',
+    kind: 'fire_hydrant',
+    position: [9.5, 0, 11],
+    rotation: 0,
+    scale: 1,
+  },
+  {
+    id: 'spawn_lamp_0',
+    kind: 'street_lamp_01',
+    position: [-10, 0, -12],
+    rotation: 0,
+    scale: 1,
+  },
+  {
+    id: 'spawn_bag_0',
+    kind: 'trashbag',
+    position: [7, 0, -13.5],
+    rotation: 0.5,
+    scale: 1.2,
+  },
+  {
+    id: 'spawn_mil_0',
+    kind: 'old_military_crate',
+    position: [-8, 0, 13],
+    rotation: 1.4,
+    scale: 0.95,
+  },
+];
+
+export const CITY_STREET_PROPS: CityStreetProp[] = [
+  ...OUTER_STREET_PROPS,
+  ...SPAWN_RING_PROPS,
+];
 
 /** A few parked cars (Poly Haven CC0) at the spawn-plaza edge. */
 export const CITY_VEHICLES: CityStreetProp[] = [
@@ -197,6 +276,13 @@ export const CITY_VEHICLES: CityStreetProp[] = [
     kind: 'covered_car',
     position: [0, 0, 15],
     rotation: 0,
+    scale: 1,
+  },
+  {
+    id: 'car_3',
+    kind: 'covered_car',
+    position: [0, 0, -15],
+    rotation: Math.PI / 2,
     scale: 1,
   },
 ];

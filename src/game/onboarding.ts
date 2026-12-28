@@ -68,7 +68,7 @@ export function loadContinueHint(): string | null {
 /** Full control cheat-sheet for the post-drop card. */
 export const CONTROLS_ROWS: { keys: string; action: string }[] = [
   { keys: 'WASD', action: 'Move' },
-  { keys: 'Mouse', action: 'Look · click attack' },
+  { keys: 'Mouse', action: 'Left fire · hold right to aim' },
   { keys: 'E', action: 'Talk / shop' },
   { keys: 'Shift', action: 'Sprint' },
   { keys: 'J', action: 'Street job (briefing)' },

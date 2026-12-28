@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createBossRuntime,
+  engagedBoss,
   tickBoss,
   WORLD_BOSSES,
   type BossEvent,
@@ -59,5 +60,27 @@ describe('tickBoss attack cycle', () => {
       z: WORLD_BOSSES[0].z,
     }));
     expect(events).toHaveLength(0);
+  });
+});
+
+describe('engagedBoss', () => {
+  it('ignores idle arena anchors', () => {
+    const idle = createBossRuntime(WORLD_BOSSES[0]);
+    expect(engagedBoss([idle])).toBeUndefined();
+  });
+
+  it('returns the boss currently targeting the player', () => {
+    const idle = createBossRuntime(WORLD_BOSSES[0]);
+    const hot = createBossRuntime(WORLD_BOSSES[1]);
+    hot.targetPlayer = true;
+    hot.mood = 'enraged';
+    expect(engagedBoss([idle, hot])?.def.id).toBe(hot.def.id);
+  });
+
+  it('excludes dead bosses even if targetPlayer is stale', () => {
+    const dead = createBossRuntime(WORLD_BOSSES[0]);
+    dead.targetPlayer = true;
+    dead.mood = 'dead';
+    expect(engagedBoss([dead])).toBeUndefined();
   });
 });

@@ -6,6 +6,10 @@ const MAX = 2.0;
 
 export const DEFAULT_MOUSE_SENSITIVITY = 1.0;
 
+/** Pitch clamp (radians). Wider than the old ~22° up so roofs/Spire are aimable. */
+export const LOOK_PITCH_MIN = -1.15;
+export const LOOK_PITCH_MAX = 0.95;
+
 export function clampMouseSensitivity(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_MOUSE_SENSITIVITY;
   return Math.min(MAX, Math.max(MIN, value));

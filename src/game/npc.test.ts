@@ -186,6 +186,60 @@ describe('mood transitions', () => {
     tickNpc(d, player({ wanted: 5, kills: 99, reputation: 0 }), 0.016, events);
     expect(d.mood).toBe('calm');
   });
+
+  it('Chrome Guard colors keep police calm at low heat', () => {
+    const events: never[] = [];
+    const cop = npcOf('police', { x: 20, z: 20 });
+    tickNpc(
+      cop,
+      player({
+        x: 22,
+        z: 20,
+        wanted: 0,
+        kills: 0,
+        factionId: 'chrome_guard',
+      }),
+      0.016,
+      events
+    );
+    expect(cop.mood).toBe('calm');
+  });
+
+  it('Neon Syndicate colors calm street crews at mid reputation', () => {
+    const events: never[] = [];
+    const g = npcOf('gangster', { x: 20, z: 20 });
+    tickNpc(
+      g,
+      player({
+        x: 22,
+        z: 20,
+        wanted: 0,
+        reputation: 25,
+        factionId: 'neon_syndicate',
+      }),
+      0.016,
+      events
+    );
+    expect(g.mood).toBe('calm');
+  });
+
+  it('Syndicate colors make police hostile even at zero wanted', () => {
+    const events: never[] = [];
+    const cop = npcOf('police', { x: 20, z: 20 });
+    tickNpc(
+      cop,
+      player({
+        x: 22,
+        z: 20,
+        wanted: 0,
+        kills: 0,
+        factionId: 'neon_syndicate',
+      }),
+      0.016,
+      events
+    );
+    expect(cop.mood).toBe('hostile');
+  });
 });
 
 describe('combat', () => {

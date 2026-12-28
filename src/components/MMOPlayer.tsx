@@ -17,7 +17,12 @@ import {
   PLAYER_MOTION,
 } from '../game/physicsColliders';
 import { approachSpeed, canJump, COYOTE_TIME, runSpeed } from '../game/runner';
-import { readMouseSensitivity } from '../game/mouseSettings';
+import {
+  LOOK_PITCH_MAX,
+  LOOK_PITCH_MIN,
+  readMouseSensitivity,
+} from '../game/mouseSettings';
+import { bindMouseLook } from '../game/mouseLook';
 import { inputGate } from '../game/inputGate';
 import { frameTimeScale } from '../game/feedback';
 import type { GearLevel, ArchetypeId } from '../game/character';
@@ -25,6 +30,8 @@ import type { AvatarParts } from '../game/avatarParts';
 
 interface MMOPlayerProps {
   playerId: string;
+  aiming: React.MutableRefObject<boolean>;
+  onLook: (active: boolean) => void;
   pitchRef: React.MutableRefObject<number>;
   onUpdate: (position: THREE.Vector3, rotation: number) => void;
   flashApi?: React.MutableRefObject<(() => void) | null>;
@@ -51,9 +58,20 @@ interface MMOPlayerProps {
   externalPosRef?: React.MutableRefObject<THREE.Vector3>;
   /** When true, locomotion stops and the model plays the death collapse. */
   deadRef?: React.MutableRefObject<boolean>;
+  /** DEV QA: set yaw/pitch without pointer movement. */
+  lookApi?: React.MutableRefObject<{
+    set: (yaw: number, pitch?: number) => void;
+    get: () => { yaw: number; pitch: number };
+  } | null>;
+  /** DEV QA: teleport the kinematic body. */
+  warpApi?: React.MutableRefObject<
+    ((x: number, y: number, z: number) => void) | null
+  >;
 }
 
 const MMOPlayer: React.FC<MMOPlayerProps> = ({
+  aiming,
+  onLook,
   pitchRef,
   onUpdate,
   flashApi,
@@ -72,6 +90,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   drivingRef,
   externalPosRef,
   deadRef,
+  lookApi,
+  warpApi,
 }) => {
   const { gl } = useThree();
   const { world } = useRapier();
@@ -89,6 +109,8 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   // we own acceleration, braking and gravity.
   const velocity = useRef(new THREE.Vector3(0, 0, 0));
   const grounded = useRef(true);
+  /** Previous grounded for landing SFX edge-detect. */
+  const wasGrounded = useRef(true);
   const desired = useRef(new THREE.Vector3());
   const outPos = useRef(new THREE.Vector3(0, PLAYER_CAPSULE.centerY, 0));
   const inputRef = useRef(new THREE.Vector3());
@@ -103,9 +125,12 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
   const dodgeCd = useRef(0);
   const prevDodge = useRef(false);
   const dodgeDir = useRef(new THREE.Vector3());
+  /** Active dodge/slide length so fade uses the real duration, not always dodge. */
+  const dodgeLen = useRef(PLAYER_MOTION.dodgeDuration);
   const crouchRef = useRef(0);
   const dodgeRef = useRef(0);
   const airRef = useRef(0);
+  const sensRef = useRef(readMouseSensitivity());
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (
@@ -169,53 +194,68 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
   const mouseX = useRef(0);
   const mouseY = useRef(0);
-  const isPointerLocked = useRef(false);
-
   React.useEffect(() => {
-    const handlePointerLockChange = () => {
-      isPointerLocked.current = document.pointerLockElement === gl.domElement;
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (isPointerLocked.current) {
-        const s = readMouseSensitivity();
-        mouseX.current -= e.movementX * 0.002 * s;
-        mouseY.current = Math.max(
-          -0.75,
-          Math.min(0.38, mouseY.current - e.movementY * 0.002 * s)
-        );
-      }
-    };
-
-    const handleClick = () => {
-      // After WebGL context loss the canvas may be detached from the document
-      // briefly — requestPointerLock then rejects with WrongDocumentError.
-      const el = gl.domElement;
-      if (!el.isConnected) return;
-      try {
-        const result = el.requestPointerLock();
-        // Spec returns a Promise in modern browsers; swallow rejections.
-        if (result && typeof (result as Promise<void>).catch === 'function') {
-          (result as Promise<void>).catch(() => {});
+    if (!lookApi) return;
+    lookApi.current = {
+      set: (yaw, pitch) => {
+        mouseX.current = yaw;
+        if (pitch != null) {
+          mouseY.current = Math.max(
+            LOOK_PITCH_MIN,
+            Math.min(LOOK_PITCH_MAX, pitch)
+          );
         }
-      } catch {
-        // ignore — user can click again once the canvas is reattached
-      }
+      },
+      get: () => ({ yaw: mouseX.current, pitch: mouseY.current }),
     };
-
-    document.addEventListener('pointerlockchange', handlePointerLockChange);
-    gl.domElement.addEventListener('mousemove', handleMouseMove);
-    gl.domElement.addEventListener('click', handleClick);
-
     return () => {
-      document.removeEventListener(
-        'pointerlockchange',
-        handlePointerLockChange
-      );
-      gl.domElement.removeEventListener('mousemove', handleMouseMove);
-      gl.domElement.removeEventListener('click', handleClick);
+      lookApi.current = null;
     };
-  }, [gl]);
+  }, [lookApi]);
+  React.useEffect(() => {
+    if (!warpApi) return;
+    warpApi.current = (x, y, z) => {
+      const body = bodyRef.current;
+      if (!body) return;
+      body.setTranslation({ x, y, z }, true);
+      outPos.current.set(x, y, z);
+      velocity.current.set(0, 0, 0);
+      if (externalPosRef) externalPosRef.current.set(x, y, z);
+    };
+    return () => {
+      warpApi.current = null;
+    };
+  }, [warpApi, externalPosRef]);
+  React.useEffect(() => {
+    const refreshSens = () => {
+      sensRef.current = readMouseSensitivity();
+    };
+    refreshSens();
+    window.addEventListener('focus', refreshSens);
+    document.addEventListener('pointerlockchange', refreshSens);
+    return () => {
+      window.removeEventListener('focus', refreshSens);
+      document.removeEventListener('pointerlockchange', refreshSens);
+    };
+  }, []);
+
+  React.useEffect(
+    () =>
+      bindMouseLook(gl.domElement, onLook, (dx, dy) => {
+        // Mild expo curve: large flicks travel farther without laggy smoothing.
+        const curve = (d: number) => {
+          const a = Math.abs(d);
+          return Math.sign(d) * Math.pow(a, 1.1);
+        };
+        const scale = 0.002 * sensRef.current * (aiming.current ? 0.64 : 1);
+        mouseX.current -= curve(dx) * scale;
+        mouseY.current = Math.max(
+          LOOK_PITCH_MIN,
+          Math.min(LOOK_PITCH_MAX, mouseY.current - curve(dy) * scale)
+        );
+      }),
+    [gl, aiming, onLook]
+  );
 
   useFrame((_, elapsed) => {
     const delta = Math.min(elapsed, 0.25) * frameTimeScale();
@@ -305,7 +345,10 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     if (lookDx || lookDy) {
       mouseX.current += lookDx;
-      mouseY.current = Math.max(-0.75, Math.min(0.38, mouseY.current + lookDy));
+      mouseY.current = Math.max(
+        LOOK_PITCH_MIN,
+        Math.min(LOOK_PITCH_MAX, mouseY.current + lookDy)
+      );
     }
 
     pitchRef.current = mouseY.current;
@@ -313,7 +356,10 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
     const moveSpeed = crouch
       ? PLAYER_MOTION.crouchSpeed
       : runSpeed(sprint || padSprint, stamina);
-    crouchRef.current = crouch ? 1 : 0;
+    const sliding =
+      dodgeTimer.current > 0 &&
+      dodgeLen.current > PLAYER_MOTION.dodgeDuration + 1e-6;
+    crouchRef.current = crouch || sliding ? 1 : 0;
     dodgeRef.current = dodgeTimer.current > 0 ? 1 : 0;
     airRef.current = grounded.current ? 0 : 1;
     const jumpForce = PLAYER_MOTION.jumpForce;
@@ -335,26 +381,31 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
 
     const newVelocity = velocity.current;
 
-    // Combat dodge: a short dash in the facing direction.
+    // Combat dodge: short dash along input if moving, else look yaw.
     const dodgeNow = dodge && !prevDodge.current;
     prevDodge.current = dodge;
     if (dodgeNow && dodgeCd.current <= 0 && grounded.current) {
-      dodgeTimer.current =
+      dodgeLen.current =
         sprint || padSprint
           ? PLAYER_MOTION.slideDuration
           : PLAYER_MOTION.dodgeDuration;
+      dodgeTimer.current = dodgeLen.current;
       dodgeCd.current = PLAYER_MOTION.dodgeCooldown;
-      dodgeDir.current.set(
-        -Math.sin(mouseX.current),
-        0,
-        -Math.cos(mouseX.current)
-      );
+      if (inputVector.lengthSq() > 1e-6) {
+        dodgeDir.current.copy(inputVector);
+      } else {
+        dodgeDir.current.set(
+          -Math.sin(mouseX.current),
+          0,
+          -Math.cos(mouseX.current)
+        );
+      }
       gameAudio.play('jump', 0.18);
     }
     dodgeCd.current = Math.max(0, dodgeCd.current - delta);
     if (dodgeTimer.current > 0) {
       dodgeTimer.current = Math.max(0, dodgeTimer.current - delta);
-      const fade = dodgeTimer.current / PLAYER_MOTION.dodgeDuration;
+      const fade = dodgeTimer.current / Math.max(1e-4, dodgeLen.current);
       newVelocity.x = dodgeDir.current.x * PLAYER_MOTION.dodgeSpeed * fade;
       newVelocity.z = dodgeDir.current.z * PLAYER_MOTION.dodgeSpeed * fade;
     } else {
@@ -431,7 +482,12 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
       .multiplyScalar(delta);
     controller.computeColliderMovement(body.collider(0), desired.current);
     const move = controller.computedMovement();
-    grounded.current = controller.computedGrounded();
+    const nowGrounded = controller.computedGrounded();
+    if (nowGrounded && !wasGrounded.current) {
+      gameAudio.play('landing', 0.22);
+    }
+    wasGrounded.current = nowGrounded;
+    grounded.current = nowGrounded;
     // Reset to the bias value (not 0) while grounded so the branch above
     // keeps pressing down next frame; airborne keeps accumulating gravity.
     if (grounded.current && newVelocity.y < 0) {
@@ -501,6 +557,7 @@ const MMOPlayer: React.FC<MMOPlayerProps> = ({
           <CharacterModel
             speedRef={speedRef}
             flashRef={flash}
+            aiming={aiming}
             fireRef={fire}
             tint={tint}
             accent={accent}

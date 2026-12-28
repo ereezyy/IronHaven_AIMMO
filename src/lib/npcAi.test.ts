@@ -1,12 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   personalityFor,
   sceneContext,
   aiConfigured,
   pickContractGoal,
   contractProgress,
+  aiStreetContract,
   type StreetContract,
 } from './npcAi';
+import { llmClient } from './llmClient';
 import { createNpcs, type Npc } from '../game/npc';
 
 const npcOf = (type: Npc['type']): Npc => {
@@ -152,5 +154,24 @@ describe('street contract goals', () => {
         wanted: 0,
       }).done
     ).toBe(true);
+  });
+});
+
+describe('standard mode (no paid model)', () => {
+  it('returns a scripted street contract without calling the LLM', async () => {
+    expect(aiConfigured()).toBe(false);
+    const complete = vi.spyOn(llmClient, 'complete').mockImplementation(() => {
+      throw new Error('unexpected paid model call in standard mode');
+    });
+    const job = await aiStreetContract(
+      { x: 0, z: 0, wanted: 0, reputation: 5, kills: 0 },
+      1000,
+      0
+    );
+    expect(job.title.length).toBeGreaterThan(0);
+    expect(job.goal.kind).toBeTruthy();
+    expect(job.reward).toBeGreaterThan(0);
+    expect(complete).not.toHaveBeenCalled();
+    complete.mockRestore();
   });
 });

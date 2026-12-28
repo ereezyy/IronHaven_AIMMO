@@ -8,6 +8,7 @@ import {
   tickBoss,
   damageBoss,
   bossPosition,
+  engagedBoss,
   type BossEvent,
 } from '../game/bosses';
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
@@ -39,6 +40,8 @@ const BossLayer: React.FC<BossLayerProps> = ({
     []
   );
   const groups = useRef<(THREE.Group | null)[]>([]);
+  const labelRoots = useRef<(HTMLDivElement | null)[]>([]);
+  const labelFills = useRef<(HTMLDivElement | null)[]>([]);
   const registerBossKill = useGameStore((s) => s.registerBossKill);
 
   useFrame((_, delta) => {
@@ -58,16 +61,26 @@ const BossLayer: React.FC<BossLayerProps> = ({
         g.rotation.y = b.rotation;
         g.scale.setScalar(b.mood === 'dead' ? 0.6 : 1.4);
       }
+      const label = labelRoots.current[i];
+      if (label) {
+        const show = b.mood !== 'dead' && b.targetPlayer;
+        label.style.display = show ? 'block' : 'none';
+        const fill = labelFills.current[i];
+        if (fill && show) {
+          fill.style.width = `${(b.health / b.def.maxHealth) * 100}%`;
+        }
+      }
     }
-    if (bossAliveRef)
-      bossAliveRef.current = bosses.some((b) => b.mood !== 'dead');
+    // HUD + BOSS music only while a boss is actually on the player —
+    // idle arena anchors must not letterbox Spawn Sanctum.
+    const engaged = engagedBoss(bosses);
+    if (bossAliveRef) bossAliveRef.current = Boolean(engaged);
     if (bossInfoRef) {
-      const aliveBoss = bosses.find((b) => b.mood !== 'dead');
-      bossInfoRef.current = aliveBoss
+      bossInfoRef.current = engaged
         ? {
-            name: aliveBoss.def.name,
-            health: aliveBoss.health,
-            maxHealth: aliveBoss.def.maxHealth,
+            name: engaged.def.name,
+            health: engaged.health,
+            maxHealth: engaged.def.maxHealth,
           }
         : null;
     }
@@ -176,48 +189,51 @@ const BossLayer: React.FC<BossLayerProps> = ({
             intensity={b.mood === 'enraged' ? 2 : 0.8}
             distance={16}
           />
-          {b.mood !== 'dead' && (
-            <Html center position={[0, 2.4, 0]} distanceFactor={14}>
+          <Html center position={[0, 2.4, 0]} distanceFactor={14}>
+            <div
+              ref={(el) => {
+                labelRoots.current[i] = el;
+              }}
+              style={{
+                display: 'none',
+                fontFamily: 'monospace',
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+                pointerEvents: 'none',
+              }}
+            >
               <div
                 style={{
-                  fontFamily: 'monospace',
-                  textAlign: 'center',
-                  whiteSpace: 'nowrap',
-                  pointerEvents: 'none',
+                  color: b.def.color,
+                  fontSize: 11,
+                  letterSpacing: '0.15em',
+                }}
+              >
+                {b.def.name}
+              </div>
+              <div style={{ color: '#8a8d92', fontSize: 9 }}>{b.def.title}</div>
+              <div
+                style={{
+                  margin: '3px auto 0',
+                  width: 80,
+                  height: 4,
+                  background: '#111',
+                  border: '1px solid #333',
                 }}
               >
                 <div
-                  style={{
-                    color: b.def.color,
-                    fontSize: 11,
-                    letterSpacing: '0.15em',
+                  ref={(el) => {
+                    labelFills.current[i] = el;
                   }}
-                >
-                  {b.def.name}
-                </div>
-                <div style={{ color: '#8a8d92', fontSize: 9 }}>
-                  {b.def.title}
-                </div>
-                <div
                   style={{
-                    margin: '3px auto 0',
-                    width: 80,
-                    height: 4,
-                    background: '#111',
-                    border: '1px solid #333',
+                    width: '100%',
+                    height: '100%',
+                    background: b.def.color,
                   }}
-                >
-                  <div
-                    style={{
-                      width: `${(b.health / b.def.maxHealth) * 100}%`,
-                      height: '100%',
-                      background: b.def.color,
-                    }}
-                  />
-                </div>
+                />
               </div>
-            </Html>
-          )}
+            </div>
+          </Html>
         </group>
       ))}
     </group>

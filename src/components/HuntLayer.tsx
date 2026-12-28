@@ -9,23 +9,56 @@ import {
   PREY,
   type PreyEvent,
 } from '../game/hunting';
+import { PREY_VISUALS } from '../game/preyVisuals';
 import { isSafeZoneAt, isSpawnProtected } from '../game/zones';
 import { useGameStore } from '../store/gameState';
 import { gameAudio } from '../lib/gameAudio';
+import { triggerHitstop } from '../game/feedback';
+import { pushMoney } from './CombatFeedback';
+import { pushLoot } from './LootBeacons';
+import PreyModel, { type PreyAnimState } from './PreyModel';
 
 export type HuntAttackFn = import('../game/ballistics').Attack;
 
 interface HuntLayerProps {
   playerPosRef: React.MutableRefObject<THREE.Vector3>;
   huntAttackApi: React.MutableRefObject<HuntAttackFn | null>;
+  /** DEV QA: living prey roster rewritten each frame. */
+  rosterRef?: React.MutableRefObject<
+    {
+      id: string;
+      defId: string;
+      mood: string;
+      health: number;
+      x: number;
+      z: number;
+    }[]
+  >;
 }
 
 const HuntLayer: React.FC<HuntLayerProps> = ({
   playerPosRef,
   huntAttackApi,
+  rosterRef,
 }) => {
   const herd = useMemo(() => createPreyHerd(20), []);
   const groups = useRef<(THREE.Group | null)[]>([]);
+  const prevPos = useRef(herd.map((p) => ({ x: p.x, z: p.z })));
+  const animStates = useRef(
+    herd.map(
+      (): PreyAnimState => ({
+        mood: 'wander',
+        moving: false,
+        hitFlash: 0,
+      })
+    )
+  );
+  // Stable per-slot refs so PreyModel can read without React re-renders.
+  const animRefs = useRef(
+    herd.map((_, i) => ({
+      current: animStates.current[i],
+    }))
+  );
   const registerHuntKill = useGameStore((s) => s.registerHuntKill);
 
   useFrame((_, delta) => {
@@ -40,12 +73,37 @@ const HuntLayer: React.FC<HuntLayerProps> = ({
       tickPrey(prey, { x: p.x, z: p.z, alive }, dt, now, events);
       const g = groups.current[i];
       const def = PREY[prey.defId];
+      const dx = prey.x - prevPos.current[i].x;
+      const dz = prey.z - prevPos.current[i].z;
+      const moved = dx * dx + dz * dz > 0.0004;
+      prevPos.current[i].x = prey.x;
+      prevPos.current[i].z = prey.z;
+
+      const st = animStates.current[i];
+      st.mood = prey.mood;
+      st.moving = moved && prey.mood !== 'dead';
+      st.hitFlash = prey.hitFlash;
+      animRefs.current[i].current = st;
+
       if (g) {
-        g.position.set(prey.x, prey.mood === 'dead' ? 0.15 : 0.45, prey.z);
+        const y =
+          prey.mood === 'dead' ? 0.05 : PREY_VISUALS[prey.defId].url ? 0 : 0.45;
+        g.position.set(prey.x, y, prey.z);
         g.rotation.y = prey.rotation;
-        g.scale.setScalar(def.scale * (prey.mood === 'dead' ? 0.7 : 1));
+        g.scale.setScalar(prey.mood === 'dead' ? def.scale * 0.95 : def.scale);
         g.visible = prey.mood !== 'dead' || now < prey.respawnAt - 40000;
       }
+    }
+
+    if (rosterRef) {
+      rosterRef.current = herd.map((prey) => ({
+        id: prey.id,
+        defId: prey.defId,
+        mood: prey.mood,
+        health: prey.health,
+        x: prey.x,
+        z: prey.z,
+      }));
     }
 
     if (events.length === 0) return;
@@ -59,7 +117,12 @@ const HuntLayer: React.FC<HuntLayerProps> = ({
         });
         s.gainXp('hunt', e.xp);
         registerHuntKill();
+        triggerHitstop();
+        pushLoot(e.x ?? 0, 1.1, e.z ?? 0);
+        if ((e.money || 0) > 0)
+          pushMoney(e.x ?? 0, 1.7, e.z ?? 0, e.money || 0);
         gameAudio.play('kill', 0.35);
+        gameAudio.play('cash', 0.28);
         s.addAction(`hunt_${e.preyId}`);
       }
     }
@@ -76,7 +139,9 @@ const HuntLayer: React.FC<HuntLayerProps> = ({
     huntAttackApi.current = (damage, shot) => {
       for (const best of herd) {
         if (best.mood === 'dead') continue;
-        shot.offer(best.x, 0.85, best.z, 0.68, () => {
+        const visual = PREY_VISUALS[best.defId];
+        const aimY = visual.url ? 0.7 : 0.95;
+        shot.offer(best.x, aimY, best.z, 0.75, () => {
           const events: PreyEvent[] = [];
           const now = Date.now();
           damagePrey(best, damage, now, events);
@@ -87,7 +152,12 @@ const HuntLayer: React.FC<HuntLayerProps> = ({
               s.updateStats({ money: s.playerStats.money + (e.money || 0) });
               s.gainXp('hunt', e.xp);
               registerHuntKill();
+              triggerHitstop();
+              pushLoot(best.x, 1.1, best.z);
+              if ((e.money || 0) > 0)
+                pushMoney(best.x, 1.7, best.z, e.money || 0);
               gameAudio.play('kill', 0.4);
+              gameAudio.play('cash', 0.28);
             }
           }
         });
@@ -110,22 +180,14 @@ const HuntLayer: React.FC<HuntLayerProps> = ({
             }}
             position={[prey.x, 0.45, prey.z]}
           >
-            <mesh castShadow>
-              <boxGeometry args={[0.7, 0.55, 1.1]} />
-              <meshStandardMaterial
-                color={def.color}
-                emissive={def.color}
-                emissiveIntensity={prey.hitFlash > 0 ? 1.5 : 0.15}
-                metalness={0.35}
-                roughness={0.55}
-              />
-            </mesh>
-            <mesh position={[0, 0.35, 0.45]}>
-              <boxGeometry args={[0.35, 0.3, 0.35]} />
-              <meshStandardMaterial color={def.color} />
-            </mesh>
+            <PreyModel
+              preyId={prey.defId}
+              tint={def.color}
+              scale={1}
+              stateRef={animRefs.current[i]}
+            />
             {prey.mood !== 'dead' && prey.health < def.maxHealth && (
-              <Html center position={[0, 1.1, 0]} distanceFactor={12}>
+              <Html center position={[0, 1.4, 0]} distanceFactor={12}>
                 <div
                   style={{
                     width: 48,

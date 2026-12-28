@@ -51,30 +51,44 @@ export function npcDialogue(npc: Npc, p: PlayerSnapshot): Dialogue {
         ],
       };
 
-    case 'gangster':
+    case 'gangster': {
+      const colors = p.factionId ?? 'null';
+      const ally = colors === 'neon_syndicate' || colors === 'dock_rats';
+      const chrome = colors === 'chrome_guard';
       return {
         speaker,
-        line:
-          p.reputation > 50
-            ? 'Boss. The crew\u2019s been saying your name. We could use you.'
-            : 'You got business here, or you just lost?',
+        line: chrome
+          ? 'Wrong colors on this block. Walk careful, badge-boy.'
+          : ally
+            ? 'Family. You wear the right ink — what do you need?'
+            : p.reputation > 50
+              ? 'Boss. The crew\u2019s been saying your name. We could use you.'
+              : 'You got business here, or you just lost?',
         options: [
           {
-            label: 'Offer to run a job',
-            reply:
-              p.reputation > 50
+            label: ally ? 'Ask for a soft job' : 'Offer to run a job',
+            reply: ally
+              ? 'Easy score. Cut\u2019s clean — don\u2019t bring heat home.'
+              : p.reputation > 50
                 ? 'Knew it. Cut\u2019s yours — go make a mess.'
                 : 'Prove yourself first. Come back with a body count.',
-            effect: p.reputation > 50 ? { rep: 10, money: 250 } : { rep: 2 },
+            effect: ally
+              ? { rep: 8, money: 180 }
+              : p.reputation > 50
+                ? { rep: 10, money: 250 }
+                : { rep: 2 },
           },
           {
-            label: 'Talk trash',
-            reply: 'Big mouth. That\u2019ll cost you on the street.',
-            effect: { rep: -5 },
+            label: chrome ? 'Flash credentials' : 'Talk trash',
+            reply: chrome
+              ? 'Credentials don\u2019t spend here. Get gone.'
+              : 'Big mouth. That\u2019ll cost you on the street.',
+            effect: chrome ? { wanted: 1, rep: -4 } : { rep: -5 },
           },
           LEAVE,
         ],
       };
+    }
 
     case 'boss':
       return {
@@ -98,18 +112,29 @@ export function npcDialogue(npc: Npc, p: PlayerSnapshot): Dialogue {
         ],
       };
 
-    case 'police':
+    case 'police': {
+      const colors = p.factionId ?? 'null';
+      const guard = colors === 'chrome_guard';
+      const street = colors === 'neon_syndicate' || colors === 'dock_rats';
       return {
         speaker,
         line:
           p.wanted > 0
             ? 'Hands where I can see them, scumbag.'
-            : 'Move along. Nothing for you here.',
+            : guard
+              ? 'Badge recognizes badge. Keep the streets clean.'
+              : street
+                ? 'I see those colors. One wrong move and you\u2019re in the van.'
+                : 'Move along. Nothing for you here.',
         options: [
           {
-            label: 'Bribe ($150)',
-            reply: 'Never saw you. Now get gone.',
-            effect: { money: -150, wanted: -1 },
+            label: guard ? 'Ask for a tip' : 'Bribe ($150)',
+            reply: guard
+              ? 'Precinct chatter says the Strip is hot tonight. Move.'
+              : 'Never saw you. Now get gone.',
+            effect: guard
+              ? { rep: 4, wanted: -1 }
+              : { money: -150, wanted: -1 },
           },
           {
             label: 'Resist',
@@ -119,6 +144,7 @@ export function npcDialogue(npc: Npc, p: PlayerSnapshot): Dialogue {
           LEAVE,
         ],
       };
+    }
 
     case 'hitman':
       return {

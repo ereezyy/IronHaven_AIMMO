@@ -34,11 +34,13 @@ describe('cutscene scripts', () => {
     expect(s.beats[0].title).toContain('7');
   });
 
-  it('death script mentions cash lost', () => {
+  it('death script keeps street voice and cash loss', () => {
     const s = deathCutscene(250);
+    expect(s.beats[0].title).toMatch(/doesn't remember your name/i);
+    expect(s.beats[0].subtitle).toBe('GET UP');
     expect(s.beats[0].body).toContain('250');
     const empty = deathCutscene(0);
-    expect(empty.beats[0].body?.toLowerCase()).toMatch(/no cash|pride/);
+    expect(empty.beats[0].body?.toLowerCase()).toMatch(/empty pockets|lesson/);
   });
 
   it('first blood is a short sting', () => {

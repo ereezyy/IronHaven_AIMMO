@@ -82,6 +82,13 @@ export function createBossRuntime(def: BossDef): BossRuntime {
   };
 }
 
+/** Boss currently fighting the player — idle arena anchors are excluded. */
+export function engagedBoss(
+  bosses: readonly BossRuntime[]
+): BossRuntime | undefined {
+  return bosses.find((b) => b.mood !== 'dead' && b.targetPlayer);
+}
+
 export interface BossLoot {
   money: number;
   rep: number;

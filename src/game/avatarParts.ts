@@ -126,6 +126,13 @@ export const AVATAR_PART_REGISTRY: AvatarPartRegistry = {
     slot: 'weapon',
     name: 'Blaster A',
     url: `${KIT}/blaster-a.glb`,
+    // Cyber Pistol default — larger silhouette so shoulder-cam reads a gun, not a prop.
+    attach: {
+      ...WEAPON_GRIP,
+      pos: [0, 0.052, -0.016],
+      rot: [-Math.PI / 2, 0.06, 0],
+      scale: 1.32,
+    },
   },
   weapon_blaster_h: {
     id: 'weapon_blaster_h',
@@ -133,6 +140,11 @@ export const AVATAR_PART_REGISTRY: AvatarPartRegistry = {
     name: 'Compact Blaster',
     url: `${KIT}/blaster-h.glb`,
     archetypes: ['runner', 'ghost'],
+    attach: {
+      ...WEAPON_GRIP,
+      pos: [0, 0.048, -0.014],
+      scale: 1.18,
+    },
   },
   weapon_blaster_d: {
     id: 'weapon_blaster_d',

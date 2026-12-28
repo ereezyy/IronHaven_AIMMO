@@ -6,6 +6,7 @@ type SoundName =
   | 'shot'
   | 'reload'
   | 'reloadFinish'
+  | 'headshot'
   | 'hit'
   | 'kill'
   | 'ui'
@@ -41,6 +42,8 @@ class GameAudio {
   private lastFootstep = 0;
   private master: GainNode | null = null;
   private voiceGain: GainNode | null = null;
+  /** Distant ambient siren timer while city bed is live. */
+  private citySirenTimer: number | null = null;
 
   isMuted(): boolean {
     return this.muted;
@@ -107,6 +110,10 @@ class GameAudio {
       case 'reloadFinish':
         this.tone(out, now, 900, 0.03, 'square', 0.25);
         this.tone(out, now + 0.04, 600, 0.03, 'square', 0.2);
+        break;
+      case 'headshot':
+        this.tone(out, now, 1320, 0.055, 'sine', 0.35);
+        this.tone(out, now, 1980, 0.035, 'sine', 0.12);
         break;
       case 'hit':
         this.noiseBurst(out, now, 0.08, 0.45);
@@ -471,9 +478,30 @@ class GameAudio {
     nodes.push(delayIn, delay, feedback, delayOut, delayTap);
 
     this.cityNodes = nodes;
+    this.scheduleCitySiren();
+  }
+
+  /** Distant siren every 45–90s — city that never sleeps. */
+  private scheduleCitySiren(): void {
+    if (typeof window === 'undefined') return;
+    if (this.citySirenTimer != null) {
+      window.clearTimeout(this.citySirenTimer);
+      this.citySirenTimer = null;
+    }
+    const delayMs = 45_000 + Math.random() * 45_000;
+    this.citySirenTimer = window.setTimeout(() => {
+      this.citySirenTimer = null;
+      if (!this.cityRunning || this.muted) return;
+      this.play('siren', 0.12);
+      this.scheduleCitySiren();
+    }, delayMs);
   }
 
   stopCityBed(): void {
+    if (this.citySirenTimer != null && typeof window !== 'undefined') {
+      window.clearTimeout(this.citySirenTimer);
+      this.citySirenTimer = null;
+    }
     for (const n of this.cityNodes) {
       try {
         if (

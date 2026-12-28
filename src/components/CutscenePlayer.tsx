@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { CutsceneScript, CutsceneBeat } from '../game/cutscenes';
 import { gameAudio } from '../lib/gameAudio';
 
@@ -57,10 +63,16 @@ const CutscenePlayer: React.FC<CutscenePlayerProps> = ({
     return callsign ? raw.replace(/\{callsign\}/gi, callsign) : raw;
   }, [beat, callsign]);
 
+  // Game updates replace the callback frequently. Keep the beat timer stable.
+  const completeRef = useRef(onComplete);
+  useEffect(() => {
+    completeRef.current = onComplete;
+  }, [onComplete]);
+
   const finish = useCallback(() => {
     setFading(true);
-    window.setTimeout(() => onComplete(), 420);
-  }, [onComplete]);
+    window.setTimeout(() => completeRef.current(), 420);
+  }, []);
 
   const advance = useCallback(() => {
     if (beatIdx >= script.beats.length - 1) {

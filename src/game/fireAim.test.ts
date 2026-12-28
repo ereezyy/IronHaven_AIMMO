@@ -1,3 +1,5 @@
+import { Euler, Quaternion, Vector3 } from 'three';
+import { DEFAULT_SLOT_ATTACH } from './avatarParts';
 import { describe, it, expect } from 'vitest';
 import {
   FIRE_AIM,
@@ -20,11 +22,22 @@ describe('FIRE_AIM', () => {
     );
   });
 
-  it('uses a real raise on RightArm, not a subtle flinch', () => {
-    const arm = FIRE_AIM.find((b) => b.bone === 'mixamorig:RightArm');
-    expect(arm).toBeTruthy();
-    const mag = Math.hypot(...arm!.amplitude);
-    expect(mag).toBeGreaterThan(0.8);
+  it('aligns the gripped barrel with camera forward across yaw and pitch', () => {
+    const hand = FIRE_AIM.find((b) => b.bone.endsWith('RightHand'))!;
+    for (const yaw of [-1.2, 0, 2.4]) {
+      for (const pitch of [-0.75, 0, 0.38]) {
+        const view = new Quaternion().setFromEuler(
+          new Euler(pitch, yaw, 0, 'YXZ')
+        );
+        const barrel = new Vector3(0, 0, 1)
+          .applyEuler(new Euler(...DEFAULT_SLOT_ATTACH.weapon!.rot))
+          .applyQuaternion(hand.offset)
+          .applyQuaternion(view);
+        expect(
+          barrel.dot(new Vector3(0, 0, -1).applyQuaternion(view))
+        ).toBeCloseTo(1, 6);
+      }
+    }
   });
 });
 

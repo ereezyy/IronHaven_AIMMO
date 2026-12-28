@@ -17,6 +17,11 @@ const PUDDLES: { x: number; z: number; color: string }[] = [
   { x: -3, z: -17, color: '#a855f7' },
   { x: 12, z: -12, color: '#c9a15a' },
   { x: -13, z: -10, color: '#3ad6ff' },
+  // Inner plaza wet color for cold spawn.
+  { x: 1.5, z: 2.5, color: '#3ad6ff' },
+  { x: -2.2, z: -1.8, color: '#ffb066' },
+  { x: 4.5, z: -3.5, color: '#ff2d6b' },
+  { x: -5.5, z: 4.0, color: '#a855f7' },
 ];
 
 const StreetAtmosphere: React.FC = () => (
