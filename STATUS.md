@@ -50,5 +50,5 @@ Remaining: jump/roll/slide animation clips (asset-blocked), wider onboarding, li
 
 ## Live production (2026-12-27)
 
-- **https://ironhaven.cc** (alias https://ironhaven-aimmo.vercel.app) — deployed to Vercel production from clean codex/verified-playable @ 658efd8 (NOT the bridge-WIP branch). HTML entry ssets/index-BbDnw0CR.js; /api/stripe-pass-status?playerId=test → 200 {active:false,expiresAt:0}. Build (~15 s) succeeded on Vercel. Rollback target is any earlier production deployment in Vercel. The preview deployment created from the same verified branch is Vercel-Auth protected.
+- **https://ironhaven.cc** (alias https://ironhaven-aimmo.vercel.app) — deployed to Vercel production from clean `codex/verified-playable` @ `658efd8` (NOT the bridge-WIP branch). HTML entry `assets/index-BbDnw0CR.js`; `/api/stripe-pass-status?playerId=test` → 200 `{active:false,expiresAt:0}`. Build (~15 s) succeeded on Vercel. Rollback target is any earlier production deployment in Vercel. The preview deployment created from the same verified branch is Vercel-Auth protected.
 
