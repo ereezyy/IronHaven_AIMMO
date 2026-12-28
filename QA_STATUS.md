@@ -1,65 +1,72 @@
 # IronHaven — QA and delivery status
 
 - Objective: IronHaven gameplay reconstruction — movement, combat feedback, camera, NPC navigation.
-- Current stage: **P0 complete; P1 partially done; QA closeout pending.**
-- Last update: **2026-12-27** (cleaned up from the old workspace-root `MISSION_STATUS.md`).
-- Git: **`wip/ebaif-bridge-wiring-2026-12-27`** — based on `main` @ `b8bd0cf`; uncommitted
-  EBAIF bridge wiring from the Dec 18 work was preserved in a WIP commit on this branch.
-  `main` is untouched. Older, complete bridge copy: branch `feat/ebaif-bridge` @ `b05fa43`.
-  No push was done.
+- Current stage: **P0 complete; P1 partially done; QA closeout (soak + recordings) complete 2026-12-27.**
+- Last update: **2026-12-27 (late evening)**.
+- Git: `main` @ `658efd8` (fast-forwarded, 16 ahead of origin/main, not pushed);
+  working branch `wip/ebaif-bridge-wiring-2026-12-27` @ `ee200e1` (merge of verified line +
+  EBAIF bridge WIP). Old parked bridge branch `feat/ebaif-bridge` @ `b05fa43` still exists.
+- Branch details and commit summary: [`STATUS.md`](STATUS.md).
 
-## Re-verified 2026-12-27
+## Re-verified after reconciliation (2026-12-27)
 
 | Check | Result |
 | --- | --- |
-| `npm test` (vitest run) | **300 passed / 300**, 39 test files, 30.6 s |
+| `npm test` (vitest run) | **345 passed / 345**, 47 test files, 16.9 s |
 | `npx tsc --noEmit` | **clean** (exit 0) |
-| `npm run build` | **succeeds** in 13.8 s; warns that some chunks are > 900 kB (three.js 3.39 MB) |
-| QA evidence | 41 session scripts/screens moved from the workspace root to `qa/session-evidence/` |
+| `npm run build` | **succeeds** in 6.32 s (only the >900 kB chunk warning) |
+| 30-minute soak | **1,800.6 s · 0 page errors · 0 crashes · 0 context lost** (see below) |
+| Before/after clips | recorded; see `qa/soak-2026-12-27/README.md` |
 
-## QA acceptance checklist (original 2026-12-18 pass)
+## QA acceptance checklist
 
 | # | Item | Status | Evidence |
 |---|---|---|---|
-| 1 | Game launches without runtime errors | ✅ | Browser: landing→district, zero page errors |
+| 1 | Game launches without runtime errors | ✅ | Browser: landing→district; no page errors |
 | 2 | Player spawns with visible weapons | ✅ | HUD "Cyber Pistol" / 4-slot loadout |
 | 3 | Sprint works consistently | ✅ | Hold Shift = run (10 m/s), release = walk; stamina drains |
 | 4 | Jumping and collisions work | ✅ | Jump buffering + coyote time; Rapier capsule vs buildings |
 | 5 | Shooting follows the crosshair | ✅ | `ballistics.ts` raycast |
 | 6 | Walls block gunfire | ✅ | `clearance()` occlusion |
-| 7 | Reloading and weapon switching work | ✅ | `Magazines` + `1–4` slots |
+| 7 | Reloading and weapon switching work | ✅ | `Magazines` + `1–4` slots; soak exercised 161 reloads + 80 switches |
 | 8 | NPCs navigate around buildings | ✅ | `buildingBlocked` avoidance |
 | 9 | Combat is responsive | ✅ | Headshot (2×, gold reticle) + hit feedback |
 | 10 | Camera movement feels immediate | ✅ | Shoulder + collision + sprint FOV + sensitivity |
-| 11 | Death and respawning work | ✅ | Procedural death collapse + respawn remount (code-verified) |
+| 11 | Death and respawning work | ✅ | Soak: 21 deaths, 21 respawns, continued to end |
 | 12 | Progress survives restarting | ✅ | Progress snapshot + build persistence |
-| 13 | Performance targets measured | ✅ | 60 FPS reported (all tiers, headed Chromium) — not re-measured 12-27 |
-| 14 | 30-min session without crashes | ⏳ | **Not yet run end-to-end** |
-| 15 | Existing systems remain functional | ✅ | Re-verified 2026-12-27: 300/300 tests, tsc clean |
-| 16 | Before/after gameplay recordings | ⏳ | Benchmark numbers recorded; **no video yet** |
+| 13 | Performance targets measured | ✅ | 60.1 fps on old main / 52.6 fps on reconciled line — headed Chromium, 3 s samples; SwiftShader soak 4.86 fps is software only |
+| 14 | 30-min session without crashes | ✅ | **1,800.6 s, 0 page errors, 0 crashes, 0 context lost**; 21 deaths/respawns; 1,452 shots; 6 zones. Caveat: one non-fatal React "Maximum update depth exceeded" warning early in the run; not reproduced in 95 s reruns (merged & pristine). |
+| 15 | Existing systems remain functional | ✅ | 345/345 tests, tsc clean, build OK (2026-12-27) |
+| 16 | Before/after gameplay recordings | ✅ | `qa/soak-2026-12-27/gameplay-before-old-main-2026-12-27.mp4`, `gameplay-after-2026-12-27.mp4` (old main clip recreated from b8bd0cf) |
 
-## What shipped (previous 2026-12-18 pass)
+Soak details: headless Chromium `--use-gl=swiftshader`, 1280×800, Vite dev build, 22:54:49→23:25:09 CT.
+Full data: `qa/soak-2026-12-27/full.json`; summary and caveats: `qa/soak-2026-12-27/README.md`.
+The 2 console errors: EBAIF `ws://127.0.0.1:8765/ws` refused (expected: bridge service offline,
+game falls back offline) and the one React warning above. Heap 159.3→202.2 MB (limit ~3.59 GB).
+
+## What shipped earlier (2026-12-18 pass)
 
 - Movement: run 6 / sprint 10 / crouch 2 m/s, jump buffering + coyote, dodge `C`, crouch camera-lower + pose.
 - Combat: camera-raycast aim + wall obstruction, headshots (2×), magazines, 4-slot loadout.
 - Camera: shoulder view + collision, sprint FOV kick, shoulder switch `Q`, sensitivity `[`/`]`.
-- NPC: building avoidance, line-of-sight gating.
-- Perf: `performance` tier default, low-tier rendering.
+- NPC: building avoidance, line-of-sight gating. Perf: `performance` tier default, low-tier rendering.
+- Newest `codex/verified-playable` line adds modern camera spring/brake/ADS, punchier gunfeel,
+  Quaternius NPC/prey visuals, locomotion/mouse-look modules and DEV-only `__ihQa` QA hooks.
 
 ## Remaining and blockers
 
-- **QA:** 30-minute stability session and before/after gameplay video — owner: user/next session.
-- **P1 animation:** procedural crouch is done; jump / roll / slide **clips** still need
-  Blender→GLB exports (asset-blocked). Audit 2026-12-27: `public/models/soldier.glb` only has
-  Idle, Run, Walk, TPose. `robot_expressive.glb` has separate Jump-family clips usable only as
-  timing reference; Blender 5.3 is installed. No other .blend/.glb source was found on disk.
-- **P1 gameplay loop:** street objectives exist; fuller 10-minute onboarding chain is pending (not authorised).
+- **Investigate** the intermittent React "Maximum update depth exceeded" warning (one occurrence
+  in the 30-min soak; not reproduced in 95 s reruns). Not a crash, but should be fixed.
+- **P1 animation:** jump / roll / slide clips still need Blender→GLB authoring (asset-blocked).
+  No source clips on disk; Blender 5.3 installed. (`robot_expressive.glb` Jump clips are a
+  different rig — timing reference only.)
+- **P1 gameplay loop:** street objectives exist; fuller 10-minute onboarding chain pending (not authorised).
 - **P2 living city:** pedestrians / vehicles / vendors / weather — content pending.
-- **Parked (not authorised):** EBAIF↔IronHaven bridge (see `../integration/STATUS.md` and the
-  `wip/ebaif-bridge-wiring-2026-12-27` branch); multiplayer authority / shared-world deployment
-  (documented in `../docs/deployment-readiness.md`).
+- **Parked (not authorised):** EBAIF↔IronHaven bridge release (`../integration/STATUS.md`);
+  multiplayer authority / shared-world deployment (`../docs/deployment-readiness.md`).
 
 ## Historical docs note
 
 `DEPLOYMENT_STATUS.md` (old manus URL) and `SHIP.md` describe earlier deployment states; the
 current live URL per `SHIP.md` is https://ironhaven-aimmo.vercel.app (alias `ironhaven.cc`).
+The external Codex audit + plan from Dec 18 are copied at `../docs/external/ironhaven-codex-audit-2026-12-18/`.

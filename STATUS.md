@@ -1,30 +1,49 @@
 # IronHaven_AIMMO — status
 
-_Last verified: 2026-12-27_
+_Last verified: 2026-12-27 (late evening, after the follow-up reconciliation + QA run)_
 
-**State: ACTIVE — P0 complete, QA closeout pending (owner action).**
+**State: ACTIVE — P0 complete; the two open QA items (30-min soak + before/after recordings) are now done.**
+Remaining: jump/roll/slide animation clips (asset-blocked), wider onboarding, living-city content.
 
-## Verified 2026-12-27
+## Reconciled with the newest line (2026-12-27)
 
-- `npm test` → **300 passed / 300** in 39 files (30.6 s).
-- `npx tsc --noEmit` → clean.
-- `npm run build` → succeeds (13.8 s); Vite warns some chunks exceed 900 kB.
-- Working tree clean after committing WIP to branch `wip/ebaif-bridge-wiring-2026-12-27`
-  (main untouched at `b8bd0cf`). No push.
+- Fetched `codex/verified-playable` @ `658efd8` from `C:\Users\User\dev\ih-verified` — 16 commits
+  on top of old `main` `b8bd0cf` (camera spring, gunfeel, NPC visuals, locomotion, etc.).
+- Local `main` fast-forwarded to `658efd8`. The working branch is
+  `wip/ebaif-bridge-wiring-2026-12-27`; merge commit **`ee200e1`** brings in the verified line while
+  keeping the WIP EBAIF bridge. Merge conflicts fixed in `MMOGame.tsx` (kept both `bridge` and
+  `rosterRef` props) and `NPCManager.tsx` (kept bridge telemetry + new animation states).
+- Nothing pushed. Remote `origin/main` is still `b8bd0cf`; local `main` is 16 ahead.
+- The old Codex gameplay patch was deliberately **not applied** — it targeted an older snapshot
+  and is superseded by `codex/verified-playable`. It is archived at
+  `../docs/external/ironhaven-codex-audit-2026-12-18/` for reference.
 
-## What changed in the workspace cleanup
+## Verified after the merge
 
-- 41 QA scripts/screens that were loose in the workspace root now live in `qa/session-evidence/`.
-- The old root `MISSION_STATUS.md` became `QA_STATUS.md` (updated with the new test numbers).
-- Fixed nothing in game code; the committed WIP is the pre-existing uncommitted bridge wiring
-  (MMOGame / NPCManager / npc.ts hooks + 3 `src/integration/ebaif*.ts` files), which passes
-  the tests above. It is parked — not authorised for release.
+| Check | Result |
+| --- | --- |
+| `npm test` (vitest run) | **345 passed / 345**, 47 test files, 16.9 s |
+| `npx tsc --noEmit` | clean (exit 0) |
+| `npm run build` | succeeds in 6.32 s (Vite chunk-size warning only) |
+| Working tree | clean after commit |
 
-## Open items
+## QA closeout delivered
 
-1. Run the **30-minute soak session** (QA item 14).
-2. Record **before/after gameplay video** (QA item 16).
-3. Jump / roll / slide animation clips still need Blender→GLB work (no source clip on disk).
-4. Parked: EBAIF bridge completion, fuller onboarding chain, living-city content, multiplayer authority.
+- **30-minute soak:** 1,800.6 s, 0 page errors, 0 crashes, 0 context-loss events; 21 deaths all
+  respawned; 1,452 shots; 6 zones. One non-fatal React warning ("Maximum update depth exceeded")
+  was recorded once early; not reproduced in a 95 s rerun — tracked as an open follow-up.
+  (Headless SwiftShader averaged 4.86 fps, software renderer only — not a GPU perf figure.)
+- **Before/after recordings:** `qa/soak-2026-12-27/gameplay-before-old-main-2026-12-27.mp4`
+  (old main b8bd0cf, 60.1 fps headed 3 s sample) and
+  `qa/soak-2026-12-27/gameplay-after-2026-12-27.mp4` (merged line, 52.6 fps, 2 kills).
+- Scripts, JSON evidence, screenshots and caveats: [`qa/soak-2026-12-27/README.md`](qa/soak-2026-12-27/README.md).
+- QA session evidence from earlier: `qa/session-evidence/` (41 files).
+- Full checklist: [`QA_STATUS.md`](QA_STATUS.md).
 
-Full checklist and evidence: [`QA_STATUS.md`](QA_STATUS.md). Architecture/roadmap docs: `../docs/`.
+## Still open
+
+1. Investigate the intermittent "Maximum update depth exceeded" warning from the soak.
+2. Jump / roll / slide animation clips still need authoring in Blender (no source clips on disk;
+   `soldier.glb` has only Idle/Run/Walk/TPose; Blender 5.3 is installed).
+3. Parked / not authorised: EBAIF bridge release (see `../integration/STATUS.md`), fuller
+   10-minute onboarding loop, living-city content, multiplayer authority.
