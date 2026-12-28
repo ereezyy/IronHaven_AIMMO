@@ -47,3 +47,8 @@ Remaining: jump/roll/slide animation clips (asset-blocked), wider onboarding, li
    `soldier.glb` has only Idle/Run/Walk/TPose; Blender 5.3 is installed).
 3. Parked / not authorised: EBAIF bridge release (see `../integration/STATUS.md`), fuller
    10-minute onboarding loop, living-city content, multiplayer authority.
+
+## Live production (2026-12-27)
+
+- **https://ironhaven.cc** (alias https://ironhaven-aimmo.vercel.app) — deployed to Vercel production from clean codex/verified-playable @ 658efd8 (NOT the bridge-WIP branch). HTML entry ssets/index-BbDnw0CR.js; /api/stripe-pass-status?playerId=test → 200 {active:false,expiresAt:0}. Build (~15 s) succeeded on Vercel. Rollback target is any earlier production deployment in Vercel. The preview deployment created from the same verified branch is Vercel-Auth protected.
+
