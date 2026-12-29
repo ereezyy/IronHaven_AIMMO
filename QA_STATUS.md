@@ -1,14 +1,16 @@
-# IronHaven — QA and delivery status
+# IronHaven — QA and delivery evidence
+
+> **Historical record — not the workspace's current-state board.** Current state and next steps
+> live only in the [workspace README](../README.md). This file records the QA evidence from
+> 27–28 December 2026 and deliberately does not track repository HEAD or deployment state.
 
 - Objective: IronHaven gameplay reconstruction — movement, combat feedback, camera, NPC navigation.
-- Current stage: **P0 complete; P1 partially done; QA closeout (soak + recordings) complete 2026-12-27.**
-- Last update: **2026-12-27 (late evening)**.
-- Git: `main` @ `658efd8` (fast-forwarded, 16 ahead of origin/main, not pushed);
-  working branch `wip/ebaif-bridge-wiring-2026-12-27` @ `ee200e1` (merge of verified line +
-  EBAIF bridge WIP). Old parked bridge branch `feat/ebaif-bridge` @ `b05fa43` still exists.
-- Branch details and commit summary: [`STATUS.md`](STATUS.md).
+- Stage recorded: **P0 complete; P1 partially done; QA closeout (soak + recordings) complete on 2026-12-27.**
+- Last QA evidence update: **2026-12-27 (late evening)**.
+- Delivery/push history: dated [launch log](../docs/LAUNCH-PUSH-2026-12-28.md) and
+  [project record](STATUS.md). Neither is a current-state source.
 
-## Re-verified after reconciliation (2026-12-27)
+## QA verification record (2026-12-27)
 
 | Check                   | Result                                                                 |
 | ----------------------- | ---------------------------------------------------------------------- |
@@ -53,7 +55,7 @@ game falls back offline) and the one React warning above. Heap 159.3→202.2 MB 
 - Newest `codex/verified-playable` line adds modern camera spring/brake/ADS, punchier gunfeel,
   Quaternius NPC/prey visuals, locomotion/mouse-look modules and DEV-only `__ihQa` QA hooks.
 
-## Remaining and blockers
+## Remaining QA items (as recorded 2026-12-27)
 
 - **Investigate** the intermittent React "Maximum update depth exceeded" warning (one occurrence
   in the 30-min soak; not reproduced in 95 s reruns). Not a crash, but should be fixed.
@@ -68,5 +70,6 @@ game falls back offline) and the one React warning above. Heap 159.3→202.2 MB 
 ## Historical docs note
 
 `DEPLOYMENT_STATUS.md` (old manus URL) and `SHIP.md` describe earlier deployment states; the
-current live URL per `SHIP.md` is https://ironhaven-aimmo.vercel.app (alias `ironhaven.cc`).
-The external Codex audit + plan from Dec 18 are copied at `../docs/external/ironhaven-codex-audit-2026-12-18/`.
+dated deployment record is in [STATUS.md](STATUS.md), and current state is in the
+[workspace README](../README.md). The external Codex audit + plan from Dec 18 are copied at
+`../docs/external/ironhaven-codex-audit-2026-12-18/`.
